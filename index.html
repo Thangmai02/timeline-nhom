@@ -115,7 +115,7 @@ try {
   }
   .panel { padding: 12px 14px; margin-bottom: 12px; }
   .hint, .fine, .context { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
-  .preset-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .preset-row { display: flex; gap: 8px; margin: 0 0 12px; overflow-x: auto; padding-bottom: 2px; }
   .chip-wrap { display: inline-flex; align-items: center; gap: 2px; }
   .chip {
     border: 1px solid var(--line); background: var(--bg); padding: 8px 12px; font-weight: 600; cursor: grab; white-space: nowrap;
@@ -159,9 +159,10 @@ try {
   .score { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .meter { display: block; height: 6px; border-radius: 99px; background: var(--line); margin-top: 4px; overflow: hidden; min-width: 72px; }
   .meter > span { display: block; height: 100%; background: var(--green); }
-  .slot { border-radius: 16px; padding: 10px; margin-top: 10px; border: 2px solid var(--accent, var(--gold)); background: var(--accent-soft, var(--gold-s)); }
-  .slot:nth-of-type(even) { background: color-mix(in srgb, var(--accent-soft, var(--gold-s)) 58%, var(--card)); }
-  .slot.is-selected { box-shadow: inset 0 0 0 2px var(--accent, var(--green)); }
+  .day-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; align-items: start; }
+  .slot { border-radius: 16px; padding: 10px; border: 1px solid var(--line); background: var(--bg); min-height: 120px; }
+  .slot.drag-over { border-color: var(--green); background: var(--green-s); box-shadow: inset 0 0 0 2px var(--green); }
+  .slot.is-selected { border-color: var(--accent, var(--green)); }
   .slot-head { width: 100%; border: 0; background: transparent; padding: 2px; font-weight: 700; }
   .picked { font-size: 11px; background: var(--card); color: var(--green-d); border-radius: 999px; padding: 2px 8px; }
   .task {
@@ -172,8 +173,13 @@ try {
   }
   .can-drag .task { grid-template-columns: 28px 28px minmax(0, 1fr) 36px 36px; grid-template-areas: "grip check text move del"; }
   .task.is-locked, .can-drag .task.is-locked { grid-template-columns: 28px minmax(0, 1fr); grid-template-areas: "check text"; }
-  .grip { display: none; grid-area: grip; border: 0; background: transparent; color: var(--muted); cursor: grab; padding: 0; letter-spacing: -1px; }
-  .can-drag .grip { display: block; }
+  .grip { display: none; grid-area: grip; color: var(--muted); cursor: grab; padding: 4px 0; letter-spacing: -1px; user-select: none; -webkit-user-drag: element; }
+  .can-drag .grip { display: grid; place-items: center; }
+  .can-drag .task { cursor: grab; }
+  .can-drag .task .task-text, .can-drag .task input { cursor: text; }
+  .can-drag .task button { cursor: pointer; }
+  .task.is-dragging { opacity: .45; }
+  .grip:active { cursor: grabbing; }
   .check { grid-area: check; width: 18px; height: 18px; accent-color: var(--green); }
   .task-text { grid-area: text; min-height: 24px; padding: 2px 4px; border-radius: 8px; word-break: break-word; }
   .task-text:focus { background: var(--bg); outline: none; }
@@ -196,6 +202,7 @@ try {
   .empty { margin: 8px 2px; color: var(--muted); font-size: 14px; }
   .banner { background: var(--gold-s); border: 1px solid var(--gold); color: var(--ink); padding: 8px 12px; border-radius: 12px; margin-bottom: 10px; }
   .sheet-card, .stats-block { padding: 12px; margin-top: 14px; }
+  .month-toggle { margin: 8px 0 0; }
   .table-wrap { overflow-x: auto; }
   table.sheet { width: 100%; border-collapse: collapse; font-size: 14px; }
   .sheet th, .sheet td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
@@ -330,7 +337,8 @@ const SYNC_NAME = { synced: "Đã đồng bộ", saved: "Đã lưu", saving: "Đ
 const ui = {
   tab: "all", view: "day", date: today(), selDate: today(), selSlot: "morning",
   panel: null, addQuery: "", addRole: "member", statsMonth: today().slice(0, 7),
-  confirmId: null, addingPreset: false, flashId: null, move: null, error: "", sync: "saved", scrollToday: false
+  confirmId: null, addingPreset: false, addingColumn: false, tune: false, showMonth: false,
+  flashId: null, move: null, error: "", sync: "saved", scrollToday: false
 };
 
 let room = { id: null, key: null };
@@ -348,7 +356,7 @@ let suppressClick = false;
 let renderPending = false;
 let editSeq = 0;
 let toastTimer = null;
-if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) document.documentElement.classList.add("can-drag");
+if (window.matchMedia("(any-pointer: fine)").matches) document.documentElement.classList.add("can-drag");
 function allowDrag() { return document.documentElement.classList.contains("can-drag"); }
 
 function uid() {
@@ -1060,6 +1068,10 @@ function moveTask(id, toDate, toSlot, beforeId) {
   ui.move = null;
   commit();
 }
+function findPreset(id) {
+  const person = currentPerson();
+  return (person?.presets || []).find((p) => p.id === id) || (data.presets || []).find((p) => p.id === id) || null;
+}
 function addPreset(text) {
   const person = currentPerson();
   if (!person || !canEditSheet(person.id)) return;
@@ -1329,38 +1341,31 @@ function renderPick() {
 }
 function renderHeader() {
   const who = me();
-  const role = who?.role || "guest";
   return '<header class="top"><div class="top-inner"><div class="brand">' + logo() + '<div><div class="eyebrow">Timeline nhóm</div>' +
     (canManage()
       ? '<input class="group-name" data-act="group-name" aria-label="Tên team" maxlength="60" value="' + esc(data.groupName) + '">'
       : '<h1 class="group-title">' + esc(data.groupName) + '</h1>') +
-    '</div></div><div class="tools"><span class="badge ' + esc(role) + '">' + esc(ROLE_NAME[role] || "Khách") + '</span>' +
+    '</div></div><div class="tools">' +
     themeSwitch() +
     '<button type="button" class="sync ' + ui.sync + '" id="syncState" data-act="retry-sync"><i></i><span class="sync-label">' + esc(SYNC_NAME[ui.sync]) + '</span></button>' +
     '<button type="button" class="btn ghost" data-act="share">Chia sẻ</button>' +
-    (canManage() ? '<button type="button" class="btn ghost" data-act="members">Thành viên</button>' : '') +
-    (who ? '<div class="who"><span class="avatar is-me" style="background:' + swatchById(who.color).solid + '">' + esc(initial(who.name)) + '</span><span>' + esc(who.name) + '</span></div>' +
-      '<button type="button" class="btn ghost small" data-act="switch-user">Đổi người</button>' : '') +
+    '<button type="button" class="btn ghost" data-act="members">' + (who ? esc(who.name) : "Nhóm") + '</button>' +
     '</div></div></header>';
 }
 function renderPresets() {
   const person = currentPerson();
   const editable = canEditSheet(person?.id);
   const presets = person?.presets || [];
-  const chips = presets.map((p) => '<span class="chip-wrap"><button type="button" class="chip" ' + (editable && allowDrag() ? 'draggable="true" data-drag="preset"' : "") +
-    ' data-act="use-preset" data-id="' + esc(p.id) + '">' + esc(p.text) + '</button>' +
-    (editable ? '<button type="button" class="icon-btn danger" data-act="del-preset" data-id="' + esc(p.id) + '" aria-label="Xoá thẻ ' + esc(p.text) + '">×</button>' : '') +
+  const chips = presets.map((p) => '<span class="chip-wrap"><span class="chip" role="button" tabindex="0" ' + (editable && allowDrag() ? 'draggable="true" data-drag="preset" ' : "") +
+    'data-act="use-preset" data-id="' + esc(p.id) + '">' + esc(p.text) + '</span>' +
+    (editable && ui.tune ? '<button type="button" class="icon-btn danger" data-act="del-preset" data-id="' + esc(p.id) + '" aria-label="Xoá thẻ ' + esc(p.text) + '">×</button>' : '') +
     '</span>').join("");
   const adder = editable
     ? (ui.addingPreset
       ? '<form class="row" data-act="preset-form"><input class="text-input" data-act="new-preset" data-focus="new-preset" maxlength="40" placeholder="Tên thẻ mới" aria-label="Tên thẻ mới"><button class="btn primary small" type="submit">Thêm</button></form>'
       : '<button type="button" class="chip" data-act="adding-preset">+ Thêm thẻ</button>')
     : "";
-  const col = (person?.columns || []).find((c) => c.id === ui.selSlot) || person?.columns?.[0];
-  const buoi = col?.name || "cột đang chọn";
-  return '<section class="panel"><div class="section-head"><h2>Thẻ của trang này</h2></div>' +
-    '<div class="preset-row">' + chips + adder + '</div>' +
-    '<p class="hint">Thẻ này chỉ thuộc trang của ' + esc(person?.name || "bạn") + '. Kéo vào một cột, hoặc trên điện thoại chạm để thêm vào <strong>' + esc(buoi) + " · " + esc(formatFull(ui.selDate)) + '</strong>.</p></section>';
+  return '<div class="preset-row">' + chips + adder + '</div>';
 }
 function renderNav() {
   const prevLabel = ui.view === "week" ? "Tuần trước" : "Ngày trước";
@@ -1407,8 +1412,8 @@ function renderTask(task, date, slot) {
       ? '<div class="when"><input type="time" data-act="time-edit" data-part="start" data-id="' + esc(task.id) + '" value="' + esc(task.start) + '" aria-label="Giờ bắt đầu"><span>–</span><input type="time" data-act="time-edit" data-part="end" data-id="' + esc(task.id) + '" value="' + esc(task.end || "") + '" aria-label="Giờ kết thúc"></div>'
       : '<div class="when"><span>' + esc(timeRange(task)) + "</span></div>")
     : "";
-  return '<article class="task' + (task.start ? " has-time" : "") + (task.done ? " is-done" : "") + (edit ? "" : " is-locked") + (task.id === ui.flashId ? " flash" : "") + '" data-id="' + esc(task.id) + '">' +
-    (edit ? '<button type="button" class="grip" ' + (allowDrag() ? 'draggable="true" data-drag="task" ' : "") + 'data-id="' + esc(task.id) + '" data-date="' + esc(date) + '" data-slot="' + esc(slot) + '" aria-label="Kéo để chuyển việc" title="Kéo để chuyển">⋮⋮</button>' : "") +
+  return '<article class="task' + (task.start ? " has-time" : "") + (task.done ? " is-done" : "") + (edit ? "" : " is-locked") + (task.id === ui.flashId ? " flash" : "") + '" data-drag="task" data-id="' + esc(task.id) + '" data-date="' + esc(date) + '" data-slot="' + esc(slot) + '">' +
+    (edit ? '<span class="grip" ' + (allowDrag() ? 'draggable="true" data-drag="task" ' : "") + 'data-act="grip" data-id="' + esc(task.id) + '" data-date="' + esc(date) + '" data-slot="' + esc(slot) + '" title="Kéo sang cột khác" aria-label="Kéo để chuyển việc">⋮⋮</span>' : "") +
     '<input class="check" type="checkbox" data-act="toggle" data-id="' + esc(task.id) + '"' + (task.done ? " checked" : "") + (edit ? "" : " disabled") + ' aria-label="Đánh dấu hoàn thành">' +
     when +
     '<div class="task-text" data-act="text" data-id="' + esc(task.id) + '" contenteditable="' + (edit ? "true" : "false") + '" spellcheck="true">' + esc(task.text) + "</div>" +
@@ -1427,9 +1432,7 @@ function personDayTasks(person, date) {
 function renderOverview() {
   const dates = ui.view === "week" ? weekDates(ui.date) : [ui.date];
   const mine = me();
-  const intro = mine
-    ? '<p class="context">Bản báo cáo chung. Mọi người xem hiệu suất tại đây. Kế hoạch của bạn nằm ở tab <strong>' + esc(mine.name) + "</strong>.</p>"
-    : '<p class="context">Đây là một bản chung. Máy nào mở link này cũng thấy giống nhau. Bấm <strong>＋ Kế hoạch của tôi</strong>, gõ tên, rồi điền việc của bạn.</p>';
+  const intro = mine ? "" : '<p class="context">Bấm <strong>＋ Kế hoạch của tôi</strong> và gõ tên để thêm phần của bạn vào bản này.</p>';
   return intro + dates.map((date) => {
     const isToday = date === today();
     const all = data.members.flatMap((m) => personDayTasks(m, date));
@@ -1482,35 +1485,37 @@ function renderDays() {
       ? '<form class="row" data-act="column-form"><input class="text-input" data-act="new-column" data-focus="new-column" maxlength="24" placeholder="Tên cột, ví dụ Tối" aria-label="Tên cột mới"><button class="btn primary small" type="submit">Thêm</button></form>'
       : '<button type="button" class="btn small" data-act="adding-column" style="background:var(--card)">+ Thêm cột</button>')
     : "";
-  const intro = mine
-    ? '<p class="context">Trang này là của bạn. Đổi màu, đổi tên cột, thêm thẻ — người khác không bị kéo theo kiểu của bạn.</p>'
-    : '<p class="context">Đang xem trang của <strong>' + esc(person.name) + "</strong>." + (edit ? " Bạn có thể sửa giúp." : " Chỉ người này ghi việc vào trang này.") + "</p>";
   const banner = me()?.role === "viewer" ? '<div class="banner">Bạn đang ở chế độ chỉ xem.</div>' : "";
-  const identity = '<section class="identity"><div style="flex:1;min-width:200px"><p class="eyebrow">Trang riêng</p>' + nameField + blurb + '</div><div class="stack">' + swatches + addCol + "</div></section>";
-  return banner + identity + intro + dates.map((date) => {
+  const tune = edit
+    ? '<button type="button" class="btn small" data-act="tune" style="background:var(--card)">' + (ui.tune ? "Xong" : "Sửa trang") + "</button>"
+    : "";
+  const identity = ui.tune
+    ? '<section class="identity"><div style="flex:1;min-width:200px">' + nameField + blurb + '</div><div class="stack">' + swatches + addCol + "</div></section>"
+    : "";
+  return banner + identity + (tune ? '<div class="nav-row" style="justify-content:flex-end">' + tune + "</div>" : "") + dates.map((date) => {
     const lists = person.columns.map((col) => visibleOf(columnTasks(person, date, col.id)));
     const score = statsOf(lists.flat());
     const isToday = date === today();
     return '<section class="day' + (isToday ? " is-today" : "") + '"><div class="day-head"><h2>' + esc(formatFull(date)) +
       (isToday ? '<span class="today-chip">Hôm nay</span>' : "") + '</h2><div class="score" aria-label="Tiến độ ngày">' + esc(scoreText(score)) +
       (score.total ? '<span class="meter"><span style="width:' + score.p + '%"></span></span>' : "") + "</div></div>" +
+      '<div class="day-cols">' +
       person.columns.map((col, i) => {
         const list = lists[i];
         const st = statsOf(list);
         const selected = ui.selDate === date && ui.selSlot === col.id;
-        const label = edit
+        const label = edit && ui.tune
           ? '<input class="col-name" data-act="rename-col" data-focus="col:' + esc(col.id) + '" data-id="' + esc(col.id) + '" maxlength="24" value="' + esc(col.name) + '" aria-label="Tên cột">'
           : "<strong>" + esc(col.name) + "</strong>";
         return '<div class="slot' + (selected ? " is-selected" : "") + '" data-date="' + date + '" data-slot="' + esc(col.id) + '">' +
-          '<div class="slot-head"><span>' + label + '</span><button type="button" class="btn small" data-act="select-slot" data-date="' + date + '" data-slot="' + esc(col.id) + '" style="background:var(--card)">' +
-          (selected ? "Đang chọn" : "Chọn") + '</button><span class="num">' + st.done + "/" + st.total + "</span>" +
-          (edit && person.columns.length > 1 ? '<button type="button" class="icon-btn danger" data-act="del-column" data-id="' + esc(col.id) + '" aria-label="Xoá cột ' + esc(col.name) + '">×</button>' : "") +
+          '<div class="slot-head"><span>' + label + '</span><span class="num">' + (st.total ? st.done + "/" + st.total : "") + "</span>" +
+          (ui.tune && edit && person.columns.length > 1 ? '<button type="button" class="icon-btn danger" data-act="del-column" data-id="' + esc(col.id) + '" aria-label="Xoá cột ' + esc(col.name) + '">×</button>' : "") +
           "</div>" +
-          (list.length ? orderTasks(list).map((t) => renderTask(t, date, col.id)).join("") : '<p class="empty">' + (edit ? "Chưa có việc. Thêm khung giờ hoặc ghi chú nhanh bên dưới." : "Chưa có việc.") + "</p>") +
+          (list.length ? orderTasks(list).map((t) => renderTask(t, date, col.id)).join("") : "") +
           (edit ? timeForm(date, col.id, list) : "") +
-          (edit ? '<input class="quick" data-act="quick" data-focus="quick:' + date + ":" + col.id + '" data-date="' + date + '" data-slot="' + esc(col.id) + '" placeholder="+ ghi chú nhanh" enterkeyhint="done" aria-label="Ghi chú nhanh ' + esc(col.name) + '">' : "") +
+          (edit ? '<input class="quick" data-act="quick" data-focus="quick:' + date + ":" + col.id + '" data-date="' + date + '" data-slot="' + esc(col.id) + '" placeholder="+ ghi chú" enterkeyhint="done" aria-label="Ghi chú nhanh ' + esc(col.name) + '">' : "") +
           "</div>";
-      }).join("") + "</section>";
+      }).join("") + "</div></section>";
   }).join("");
 }
 function timeForm(date, colId, list) {
@@ -1527,6 +1532,7 @@ function miniList(tasks) {
   return orderTasks(tasks).map((t) => '<div class="mini' + (t.done ? " is-done" : "") + '">' + (t.done ? "✓ " : "") + (timeRange(t) ? "<strong>" + esc(timeRange(t)) + "</strong> " : "") + esc(t.text || "Khung giờ") + "</div>").join("");
 }
 function renderSheet(person) {
+  if (!ui.showMonth) return '<p class="month-toggle"><button type="button" class="btn" data-act="show-month" style="background:var(--card)">Bảng tháng</button></p>';
   const ym = ui.date.slice(0, 7);
   const dates = monthDates(ym);
   const totals = person.columns.map(() => ({ done: 0, total: 0 }));
@@ -1542,8 +1548,9 @@ function renderSheet(person) {
   const allDone = totals.reduce((n, t) => n + t.done, 0);
   const allTotal = totals.reduce((n, t) => n + t.total, 0);
   const total = statsOf(Array(allDone).fill({ done: true }).concat(Array(Math.max(0, allTotal - allDone)).fill({ done: false })));
-  return '<section class="sheet-card"><div class="section-head"><h3>Bảng tháng · ' + esc(person.name) + '</h3>' +
-    '<input class="date-input" type="month" data-act="sheet-month" value="' + esc(ym) + '" aria-label="Chọn tháng"></div>' +
+  return '<section class="sheet-card"><div class="section-head"><h3>Bảng tháng · ' + esc(person.name) + '</h3><span class="row">' +
+    '<input class="date-input" type="month" data-act="sheet-month" value="' + esc(ym) + '" aria-label="Chọn tháng">' +
+    '<button type="button" class="btn small" data-act="show-month" style="background:var(--bg)">Ẩn</button></span></div>' +
     '<div class="table-wrap"><table class="sheet"><thead><tr><th class="sticky">Ngày</th>' +
     person.columns.map((col) => "<th>" + esc(col.name) + "</th>").join("") + '<th>% xong</th></tr></thead><tbody>' +
     rows.map((r) => '<tr class="' + (r.date === today() ? "is-today" : "") + '"><th class="sticky" scope="row">' + esc(formatShort(r.date)) + "</th>" +
@@ -1602,8 +1609,9 @@ function renderMembers() {
   const waiting = data.waiting.length && canManage()
     ? "<h3>Đang chờ được thêm</h3>" + data.waiting.map((w) => '<div class="suggest"><span>' + esc(w.name) + '</span><button type="button" class="btn small primary" data-act="promote-wait" data-id="' + esc(w.id) + '">Thêm vào nhóm</button></div>').join("")
     : "";
-  return '<div class="modal-back" data-act="close-panel"><div class="modal" role="dialog" aria-modal="true"><h3>Thành viên</h3>' + rows + waiting +
-    '<p><button type="button" class="btn" data-act="close-panel" style="background:var(--bg)">Đóng</button></p></div></div>';
+  return '<div class="modal-back" data-act="close-panel"><div class="modal" role="dialog" aria-modal="true"><h3>Nhóm</h3>' + rows + waiting +
+    '<p class="row">' + (me() ? '<button type="button" class="btn" data-act="switch-user" style="background:var(--bg)">Đổi người</button>' : "") +
+    '<button type="button" class="btn" data-act="close-panel" style="background:var(--bg)">Đóng</button></p></div></div>';
 }
 function renderMove() {
   const found = ui.move && findTask(ui.move.id);
@@ -1884,7 +1892,7 @@ function onSubmit(e) {
 function onClick(e) {
   const actEl = e.target.closest("[data-act]");
   const act = actEl?.dataset.act;
-  if (act === "toggle" || act === "text" || act === "assign" || act === "quick" || act === "group-name" || act === "add-query" || act === "rename-sheet" || act === "rename-col" || act === "blurb" || act === "new-preset" || act === "new-column" || act === "time-text" || act === "time-edit" || act === "add-role" || act === "role" || act === "pick-date" || act === "stats-month" || act === "sheet-month") return;
+  if (act === "toggle" || act === "text" || act === "assign" || act === "quick" || act === "group-name" || act === "add-query" || act === "rename-sheet" || act === "rename-col" || act === "blurb" || act === "new-preset" || act === "new-column" || act === "time-text" || act === "time-edit" || act === "grip" || act === "add-role" || act === "role" || act === "pick-date" || act === "stats-month" || act === "sheet-month") return;
   if (act === "theme") { setTheme(actEl.dataset.theme); return; }
   if (act === "resume") { const saved = loadSession(); if (saved) openRoom(saved); return; }
   if (act === "retry") { if (room.id && room.key) openRoom(room); return; }
@@ -1916,6 +1924,7 @@ function onClick(e) {
     ui.tab = actEl.dataset.id;
     ui.addingColumn = false;
     ui.addingPreset = false;
+    ui.tune = false;
     ui.panel = ui.panel === "add" ? null : ui.panel;
     requestRender();
     return;
@@ -1947,12 +1956,14 @@ function onClick(e) {
   if (act === "remove-member") { removeMember(actEl.dataset.id); return; }
   if (act === "use-preset") {
     if (suppressClick || !canEditSheet(currentPerson()?.id)) return;
-    const preset = data.presets.find((p) => p.id === actEl.dataset.id);
+    const preset = findPreset(actEl.dataset.id);
     if (preset) addTask(ui.selDate, ui.selSlot, preset.text);
     return;
   }
   if (act === "del-preset") { deletePreset(actEl.dataset.id); return; }
   if (act === "adding-preset") { ui.addingPreset = true; requestRender(); setTimeout(() => document.querySelector("[data-focus='new-preset']")?.focus(), 0); return; }
+  if (act === "tune") { ui.tune = !ui.tune; requestRender(); return; }
+  if (act === "show-month") { ui.showMonth = !ui.showMonth; requestRender(); return; }
   if (act === "select-slot") { ui.selDate = actEl.dataset.date; ui.selSlot = actEl.dataset.slot; requestRender(); return; }
   if (act === "del-task") { deleteTask(actEl.dataset.id); return; }
   if (act === "open-move") {
@@ -2040,14 +2051,17 @@ function onKey(e) {
   if (el.dataset?.act === "new-preset" && e.key === "Enter") { e.preventDefault(); addPreset(el.value); }
   if (el.dataset?.act === "new-column" && e.key === "Enter") { e.preventDefault(); addColumn(el.value); }
   if (el.dataset?.act === "time-text" && e.key === "Enter") { e.preventDefault(); el.form?.requestSubmit(); }
+  if (el.dataset?.act === "use-preset" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); el.click(); }
 }
 function onDragStart(e) {
   const el = e.target.closest("[data-drag]");
-  if (!el || !canEditSheet(currentPerson()?.id)) { e.preventDefault(); return; }
+  if (!el || !canEditSheet(currentPerson()?.id) || !e.dataTransfer) { e.preventDefault(); return; }
   dragging = true;
   suppressClick = true;
   e.dataTransfer.setData("text/plain", JSON.stringify({ kind: el.dataset.drag, id: el.dataset.id }));
   e.dataTransfer.effectAllowed = el.dataset.drag === "preset" ? "copy" : "move";
+  const card = el.closest(".task");
+  if (card) card.classList.add("is-dragging");
 }
 function onDragOver(e) {
   const zone = e.target.closest(".slot");
@@ -2065,13 +2079,19 @@ function onDrop(e) {
   try { payload = JSON.parse(e.dataTransfer.getData("text/plain")); } catch { return; }
   const beforeId = e.target.closest(".task")?.dataset.id;
   if (payload.kind === "preset") {
-    const preset = data.presets.find((p) => p.id === payload.id);
+    const preset = findPreset(payload.id);
     if (preset) addTask(zone.dataset.date, zone.dataset.slot, preset.text);
   } else if (payload.kind === "task") moveTask(payload.id, zone.dataset.date, zone.dataset.slot, beforeId);
 }
+function onPointerDown(e) {
+  const task = e.target.closest?.(".task");
+  if (!task) return;
+  const blocked = e.target.closest("input, textarea, select, button, .task-text");
+  task.draggable = !blocked && allowDrag() && canEditSheet(currentPerson()?.id);
+}
 function onDragEnd() {
   dragging = false;
-  document.querySelectorAll(".drag-over").forEach((n) => n.classList.remove("drag-over"));
+  document.querySelectorAll(".drag-over, .is-dragging").forEach((n) => n.classList.remove("drag-over", "is-dragging"));
   setTimeout(() => { suppressClick = false; }, 150);
   if (renderPending) requestRender();
 }
@@ -2123,6 +2143,7 @@ root.addEventListener("change", onChange);
 root.addEventListener("input", onInput);
 root.addEventListener("submit", onSubmit);
 root.addEventListener("keydown", onKey);
+root.addEventListener("pointerdown", onPointerDown);
 root.addEventListener("dragstart", onDragStart);
 root.addEventListener("dragover", onDragOver);
 root.addEventListener("drop", onDrop);
