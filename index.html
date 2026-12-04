@@ -35,6 +35,7 @@ try {
     --blue: #2f6fed;
     --blue-s: #eef3ff;
     --danger: #c24141;
+    --danger-bg: #fff1f1;
     --ring: rgba(20, 128, 74, .18);
     --shadow: 0 12px 32px rgba(18, 70, 42, .08);
     --header: linear-gradient(115deg, #075c38 0%, #14924c 46%, #8ee0b0 100%);
@@ -57,6 +58,7 @@ try {
       --danger: #ff8d8d;
       --ring: rgba(61, 206, 122, .28);
       --shadow: 0 12px 32px rgba(0, 0, 0, .28);
+      --danger-bg: #3a2020;
       --header: linear-gradient(115deg, #053d26 0%, #0e7a3e 52%, #146b42 100%);
   }
   * { box-sizing: border-box; }
@@ -74,22 +76,23 @@ try {
   button { cursor: pointer; }
   :focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
   .top { background: var(--header); color: white; border-radius: 0 0 28px 28px; }
-  .top-inner, .wrap { width: min(1040px, calc(100% - 28px)); margin: 0 auto; }
-  .top-inner { padding: 20px 0 16px; display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
-  .brand { display: flex; gap: 12px; align-items: center; min-width: 220px; }
+  .top-bar, .site-menu, .wrap { width: min(1040px, calc(100% - 28px)); margin: 0 auto; }
+  .top-bar { padding: 16px 0 10px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  .brand { display: flex; gap: 12px; align-items: center; min-width: 0; }
   .logo {
     width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
     background: rgba(255,255,255,.18); flex: none;
   }
   .eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .85; font-weight: 600; }
   .group-name, .group-title {
-    margin: 0; font-size: 26px; font-weight: 700; line-height: 1.2; background: transparent; border: 0;
-    color: white; padding: 0; width: min(420px, 70vw);
+    margin: 0; font-size: 22px; font-weight: 700; line-height: 1.2; background: transparent; border: 0;
+    color: white; padding: 0; width: auto; max-width: 16rem;
   }
   .group-name { border-bottom: 1px solid transparent; }
   .group-name:focus { outline: none; border-bottom-color: rgba(255,255,255,.7); }
-  .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
-  .site-menu { display: flex; gap: 6px; align-items: center; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; flex: none; }
+  .site-menu { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; padding: 0 0 14px; }
+  .site-menu .btn { width: 100%; text-align: center; }
   .top .site-menu .btn.is-on { background: white; color: #0c5c34; }
   .home-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(260px, .8fr); gap: 16px; align-items: start; }
   .home-grid .card h2 { margin-top: 0; }
@@ -111,7 +114,8 @@ try {
   }
   .btn.ghost { background: rgba(255,255,255,.16); color: white; border-color: transparent; }
   .btn.primary { background: #14804a; color: white; border-color: transparent; }
-  .btn.danger { background: transparent; color: var(--danger); }
+  .btn.danger { background: var(--danger-bg); color: var(--danger); border-color: #f3c7c7; }
+  html[data-theme="dark"] .btn.danger { border-color: #6a3030; }
   .btn.small, .icon-btn { padding: 6px 10px; font-size: 13px; }
   .wrap { padding: 16px 0 48px; }
   .panel, .day, .sheet-card, .card, .modal {
@@ -141,7 +145,9 @@ try {
     display: flex; align-items: center; gap: 6px; position: sticky; top: 0; z-index: 12;
     padding: 4px 0 10px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px);
   }
+  .tabbar, .tabs { width: 100%; }
   .tabs { display: flex; gap: 6px; overflow-x: auto; flex: 1; min-width: 0; padding: 0; position: static; background: transparent; }
+  .tabs .tab { flex: 1 1 0; display: flex; justify-content: center; min-width: 0; }
   .tab {
     border: 1px solid transparent; background: transparent; padding: 7px 10px; display: inline-flex; align-items: center; gap: 8px;
     font-weight: 600; color: var(--muted); white-space: nowrap;
@@ -292,7 +298,9 @@ try {
   @media (max-width: 720px) {
     .welcome-grid, .home-grid { grid-template-columns: 1fr; }
     .hero h1 { font-size: 30px; }
-    .group-name, .group-title { font-size: 22px; }
+    .group-name, .group-title { font-size: 20px; }
+    .top-bar { align-items: flex-start; }
+    .tabs .tab { flex: none; }
     .preset-row { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
   }
   @media (max-width: 640px) {
@@ -746,11 +754,14 @@ function normalize(state) {
     if (seeded) seeded.role = "admin";
   }
   state.accounts.sort((a, b) => (a.role === "admin" ? 0 : 1) - (b.role === "admin" ? 0 : 1) || a.name.localeCompare(b.name, "vi"));
-  state.teams = (state.teams || []).filter((t) => t?.id && t.name && /^[\w-]{1,40}$/.test(String(t.id)) && !buried(t, state.tomb))
+  const teamsGiven = Array.isArray(state.teams);
+  state.teams = (teamsGiven ? state.teams : []).filter((t) => t?.id && t.name && /^[\w-]{1,40}$/.test(String(t.id)) && !buried(t, state.tomb))
     .map((t) => ({ id: String(t.id), name: cleanName(t.name).slice(0, 60) || t.name, updatedAt: t.updatedAt || 0 }));
-  if (!state.teams.length) state.teams = [{ id: "team-home", name: state.groupName || "Nhóm chính", updatedAt: state.groupUpdatedAt || 1 }];
-  const homeId = state.teams[0].id;
-  for (const member of state.members) if (!state.teams.some((t) => t.id === member.teamId)) member.teamId = homeId;
+  if (!teamsGiven) state.teams = [{ id: "team-home", name: state.groupName || "Nhóm chính", updatedAt: state.groupUpdatedAt || 1 }];
+  if (state.teams.length) {
+    const homeId = state.teams[0].id;
+    for (const member of state.members) if (!state.teams.some((t) => t.id === member.teamId)) member.teamId = homeId;
+  }
   const ids = new Set(state.members.map((m) => m.id));
   state.waiting = (state.waiting || []).filter((w) => w?.id && w.name && !ids.has(w.id) && !buried(w, state.tomb))
     .map((w) => ({ id: w.id, name: cleanName(w.name) || w.name, updatedAt: w.updatedAt || 0 }))
@@ -1261,22 +1272,18 @@ function renameSheet(id, raw) {
   commit();
 }
 function removeMember(id) {
-  if (!canManage()) return;
+  if (!isAdmin()) return;
   const member = data.members.find((m) => m.id === id);
-  if (!member || member.role === "owner") return;
-  if (!confirm("Xoá " + member.name + " khỏi nhóm?")) return;
+  if (!member) return;
+  if (!confirm("Xoá thành viên " + member.name + " khỏi nhóm?")) return;
   data.tomb[id] = Date.now();
   data.members = data.members.filter((m) => m.id !== id);
   if (ui.tab === id) ui.tab = "all";
-  commit();
   if (id === meId) {
     meId = null;
     saveSession();
-    screen = "app";
-    ui.tab = "all";
-    ui.panel = null;
-    requestRender();
   }
+  commit();
 }
 function loadAuth() {
   try { return localStorage.getItem(AUTH_KEY) || ""; } catch { return ""; }
@@ -1389,7 +1396,6 @@ function deleteTeam(id) {
   if (!isAdmin()) return;
   const team = data.teams.find((t) => t.id === id);
   if (!team) return;
-  if (data.teams.length < 2) { toast("Giữ lại ít nhất một nhóm"); return; }
   if (!confirm("Xoá nhóm " + team.name + " và các plan trong nhóm?")) return;
   const now = Date.now();
   data.tomb[id] = now;
@@ -1582,21 +1588,21 @@ function renderHeader() {
   const homeOn = screen === "home" && ui.menu !== "groups";
   const groupOn = !homeOn;
   const who = account();
-  return '<header class="top"><div class="top-inner"><div class="brand">' + logo() + '<div><div class="eyebrow">' + (team ? "Nhóm" : "Timeline nhóm") + '</div>' +
+  return '<header class="top"><div class="top-bar"><div class="brand">' + logo() + '<div><div class="eyebrow">' + (team ? "Trong nhóm" : "Timeline") + '</div>' +
     (isAdmin() && team
       ? '<input class="group-name" data-act="group-name" aria-label="Tên nhóm" maxlength="60" value="' + esc(team.name) + '">'
       : '<h1 class="group-title">' + esc(title) + '</h1>') +
-    '</div></div><nav class="site-menu" aria-label="Menu chính">' +
-    '<button type="button" class="btn ghost' + (homeOn ? " is-on" : "") + '" data-act="menu" data-id="home">Trang chủ</button>' +
-    '<button type="button" class="btn ghost' + (groupOn ? " is-on" : "") + '" data-act="menu" data-id="groups">Nhóm</button>' +
-    '</nav><div class="tools">' +
+    '</div></div><div class="tools">' +
     themeSwitch() +
     (who ? '<button type="button" class="sync ' + ui.sync + '" id="syncState" data-act="retry-sync"><i></i><span class="sync-label">' + esc(SYNC_NAME[ui.sync]) + '</span></button>' +
       '<button type="button" class="btn ghost" data-act="share">Chia sẻ</button>' +
       '<span class="who">' + esc(who.name) + '</span>' +
       '<button type="button" class="btn ghost" data-act="logout">Đăng xuất</button>'
       : '<button type="button" class="btn ghost" data-act="menu" data-id="home">Đăng nhập</button>') +
-    '</div></div></header>';
+    '</div></div><nav class="site-menu" aria-label="Menu chính">' +
+    '<button type="button" class="btn ghost' + (homeOn ? " is-on" : "") + '" data-act="menu" data-id="home">Trang chủ</button>' +
+    '<button type="button" class="btn ghost' + (groupOn ? " is-on" : "") + '" data-act="menu" data-id="groups">Nhóm</button>' +
+    '</nav></header>';
 }
 function renderPresets() {
   const person = currentPerson();
@@ -1644,13 +1650,13 @@ function renderGroups() {
     const st = statsOf(tasks);
     return '<tr><th scope="row">' + esc(team.name) + '</th><td class="num">' + people.length + '</td><td class="num">' + esc(ratioCell(st)) + '</td><td>' +
       '<button type="button" class="btn small primary" data-act="open-group" data-id="' + esc(team.id) + '">Vào nhóm</button>' +
-      (isAdmin() && data.teams.length > 1 ? ' <button type="button" class="btn small danger" data-act="del-team" data-id="' + esc(team.id) + '">Xoá</button>' : "") +
+      (isAdmin() ? ' <button type="button" class="btn small danger" data-act="del-team" data-id="' + esc(team.id) + '">Xoá nhóm</button>' : "") +
       "</td></tr>";
   }).join("");
   return '<section class="sheet-card"><div class="section-head"><h2>Tất cả nhóm</h2></div>' +
     '<p class="hint">Chọn nhóm của bạn, rồi tạo plan riêng. Tạo nhóm chỉ mở sau khi đã đăng nhập.</p>' +
     '<div class="table-wrap"><table class="sheet"><thead><tr><th>Nhóm</th><th>Số plan</th><th>Tiến độ</th><th></th></tr></thead><tbody>' +
-    rows + "</tbody></table></div>" +
+    (rows || '<tr><td colspan="4">Chưa có nhóm. Đặt tên rồi bấm Tạo nhóm.</td></tr>') + "</tbody></table></div>" +
     '<form class="row" data-act="team-form" style="margin-top:12px"><input class="text-input" data-act="team-name" data-focus="team-name" maxlength="60" placeholder="Tên nhóm mới" aria-label="Tên nhóm mới" value="' + esc(ui.teamDraft) + '">' +
     '<button class="btn primary" type="submit">Tạo nhóm</button></form></section>';
 }
@@ -1726,9 +1732,10 @@ function renderOverview() {
     if (ui.view === "week") {
       const rows = people.map((m) => {
         const st = statsOf(personDayTasks(m, date));
-        return '<tr class="person-row" data-act="tab" data-id="' + esc(m.id) + '"><th scope="row">' + esc(m.name) + '</th><td class="num">' + esc(ratioCell(st)) + "</td></tr>";
+        return '<tr class="person-row"><th scope="row"><button type="button" class="person-open" data-act="tab" data-id="' + esc(m.id) + '">' + esc(m.name) + '</button></th><td class="num">' + esc(ratioCell(st)) + "</td>" +
+          (isAdmin() ? '<td><button type="button" class="btn small danger" data-act="remove-member" data-id="' + esc(m.id) + '">Xoá</button></td>' : "") + "</tr>";
       }).join("");
-      return head + '<div class="table-wrap"><table class="sheet"><thead><tr><th>Người</th><th>Tiến độ</th></tr></thead><tbody>' +
+      return head + '<div class="table-wrap"><table class="sheet"><thead><tr><th>Người</th><th>Tiến độ</th>' + (isAdmin() ? "<th></th>" : "") + '</tr></thead><tbody>' +
         rows + "</tbody></table></div></section>";
     }
     const cards = people.map((m) => {
@@ -1742,6 +1749,7 @@ function renderOverview() {
         '<span class="avatar" style="background:' + swatchById(m.color).solid + '">' + esc(initial(m.name)) + '</span><span class="grow">' + esc(m.name) +
         (m.blurb ? '<small style="display:block;font-weight:500;color:var(--muted)">' + esc(m.blurb) + "</small>" : "") +
         '</span><span class="score">' + esc(scoreText(st)) + "</span></button>" +
+        (isAdmin() ? '<div class="row" style="justify-content:flex-end;margin-top:8px"><button type="button" class="btn small danger" data-act="remove-member" data-id="' + esc(m.id) + '">Xoá thành viên</button></div>' : "") +
         '<div class="mini-slots">' + cols + "</div></article>";
     }).join("");
     return head + '<div class="people-board">' + cards + "</div></section>";
@@ -1772,10 +1780,13 @@ function renderDays() {
   const tune = edit
     ? '<button type="button" class="btn small" data-act="tune" style="background:var(--card)">' + (ui.tune ? "Xong" : "Sửa trang") + "</button>"
     : "";
+  const dropMember = isAdmin()
+    ? '<button type="button" class="btn small danger" data-act="remove-member" data-id="' + esc(person.id) + '">Xoá thành viên</button>'
+    : "";
   const identity = ui.tune
     ? '<section class="identity"><div style="flex:1;min-width:200px">' + nameField + blurb + '</div><div class="stack">' + swatches + addCol + "</div></section>"
     : "";
-  return banner + identity + (tune ? '<div class="nav-row" style="justify-content:flex-end">' + tune + "</div>" : "") + dates.map((date) => {
+  return banner + identity + ((tune || dropMember) ? '<div class="nav-row" style="justify-content:flex-end">' + dropMember + tune + "</div>" : "") + dates.map((date) => {
     const lists = person.columns.map((col) => visibleOf(columnTasks(person, date, col.id)));
     const score = statsOf(lists.flat());
     const isToday = date === today();
