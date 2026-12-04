@@ -89,6 +89,10 @@ try {
   .group-name { border-bottom: 1px solid transparent; }
   .group-name:focus { outline: none; border-bottom-color: rgba(255,255,255,.7); }
   .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+  .site-menu { display: flex; gap: 6px; align-items: center; }
+  .top .site-menu .btn.is-on { background: white; color: #0c5c34; }
+  .home-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(260px, .8fr); gap: 16px; align-items: start; }
+  .home-grid .card h2 { margin-top: 0; }
   .badge, .sync, .btn, .chip, .tab, .person {
     border-radius: 999px;
   }
@@ -286,7 +290,7 @@ try {
   }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   @media (max-width: 720px) {
-    .welcome-grid { grid-template-columns: 1fr; }
+    .welcome-grid, .home-grid { grid-template-columns: 1fr; }
     .hero h1 { font-size: 30px; }
     .group-name, .group-title { font-size: 22px; }
     .preset-row { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
@@ -342,7 +346,8 @@ const ui = {
   panel: null, addQuery: "", addRole: "member", statsMonth: today().slice(0, 7),
   confirmId: null, addingPreset: false, addingColumn: false, tune: false, showMonth: false,
   flashId: null, move: null, error: "", sync: "saved", scrollToday: false,
-  loginName: "", loginPass: "", teamDraft: "", accountName: "", accountPass: "", resetPass: {}
+  loginName: "", loginPass: "", teamDraft: "", accountName: "", accountPass: "", resetPass: {},
+  menu: "home"
 };
 
 let room = { id: null, key: null };
@@ -1316,6 +1321,7 @@ async function login(name, password) {
   accountId = found.id;
   saveAuth();
   screen = "app";
+  ui.menu = "groups";
   ui.teamId = data.teams.some((t) => t.id === loadTeam()) ? loadTeam() : null;
   const changed = claimPlans();
   meId = myPlan()?.id || null;
@@ -1329,8 +1335,9 @@ function logout() {
   saveAuth();
   ui.teamId = null;
   ui.tab = "groups";
+  ui.menu = "home";
   ui.panel = null;
-  screen = "login";
+  screen = "home";
   ui.loginName = "";
   ui.loginPass = "";
   render();
@@ -1340,13 +1347,15 @@ function enterApp() {
   if (!account()) {
     accountId = null;
     saveAuth();
-    screen = "login";
+    screen = "home";
+    ui.menu = "home";
     render();
     startLoops();
     return;
   }
   ui.teamId = data.teams.some((t) => t.id === loadTeam()) ? loadTeam() : null;
   screen = "app";
+  ui.menu = "groups";
   const changed = claimPlans();
   meId = myPlan()?.id || null;
   ui.tab = ui.teamId ? (meId || "all") : "groups";
@@ -1357,7 +1366,13 @@ function enterApp() {
   startLoops();
 }
 function createTeam(raw) {
-  if (!account()) return;
+  if (!account()) {
+    ui.menu = "groups";
+    screen = "home";
+    toast("Đăng nhập mới tạo được nhóm");
+    render();
+    return;
+  }
   const name = cleanName(raw).slice(0, 60);
   if (!name) { toast("Hãy đặt tên nhóm"); return; }
   if (data.teams.some((t) => fold(t.name) === fold(name))) { toast("Nhóm này đã có"); return; }
@@ -1538,29 +1553,49 @@ function renderPick() {
     (pending ? '<p class="hint">Đã gửi tên ' + esc(pending.name) + '. Khi chủ nhóm thêm bạn, trang sẽ tự mở.</p>' : '<p class="hint">Chủ nhóm gõ đúng tên này là tab của bạn xuất hiện.</p>') +
     '</form><p><button class="btn" type="button" data-act="copy-link">Chép liên kết nhóm</button></p></div></div>';
 }
-function renderLogin() {
-  return '<div class="gate"><div class="card stack"><div class="home-top">' + themeSwitch() + '</div>' + logo() +
-    '<div class="eyebrow">Timeline nhóm</div><h1>Đăng nhập</h1>' +
-    '<p class="hint">Có link vẫn phải đăng nhập. Mỗi người vào cùng một giao diện, rồi chọn nhóm của mình để tạo plan.</p>' +
-    '<form class="stack" data-act="login-form"><label for="loginName">Tên đăng nhập</label>' +
+function loginCard() {
+  return '<form class="card stack" data-act="login-form"><h2>Đăng nhập</h2>' +
+    '<p class="hint">Đăng nhập rồi mới tạo được nhóm và plan.</p>' +
+    '<label for="loginName">Tên đăng nhập</label>' +
     '<input class="text-input" id="loginName" data-act="login-name" data-focus="login-name" maxlength="40" autocomplete="username" required placeholder="Tên đăng nhập" value="' + esc(ui.loginName) + '">' +
     '<label for="loginPass">Mật khẩu</label>' +
     '<input class="text-input" id="loginPass" data-act="login-pass" data-focus="login-pass" type="password" maxlength="80" autocomplete="current-password" required placeholder="Mật khẩu" value="' + esc(ui.loginPass) + '">' +
-    '<button class="btn primary" type="submit">Đăng nhập</button></form></div></div>';
+    '<button class="btn primary" type="submit">Đăng nhập</button></form>';
+}
+function renderHomePage() {
+  const who = account();
+  const locked = ui.menu === "groups" && !who;
+  const intro = locked
+    ? '<section class="hero-panel"><div class="eyebrow">Nhóm</div><h1>Đăng nhập mới tạo được nhóm.</h1>' +
+      '<p>Mục Nhóm trên menu mở danh sách nhóm sau khi bạn đăng nhập. Trong nhóm, mỗi người tạo plan riêng.</p></section>'
+    : '<section class="hero-panel"><div class="eyebrow">Trang chủ</div><h1>Một bảng cho cả nhóm.</h1>' +
+      '<p>Đăng nhập, mở mục Nhóm, rồi vào đúng nhóm của bạn để lập plan. Ai đã có tài khoản đều thấy cùng một giao diện.</p></section>';
+  const side = who
+    ? '<section class="card stack"><h2>Xin chào ' + esc(who.name) + '</h2><p class="hint">Tài khoản đã đăng nhập. Mở Nhóm để tạo nhóm hoặc vào plan.</p>' +
+      '<button type="button" class="btn primary" data-act="menu" data-id="groups">Mở nhóm</button></section>'
+    : loginCard();
+  return '<div class="page">' + renderHeader() + '<main class="wrap"><div class="home-grid">' + intro + side + '</div></main></div>';
 }
 function renderHeader() {
-  const team = currentTeam();
-  const title = team ? team.name : "Các nhóm";
-  return '<header class="top"><div class="top-inner"><div class="brand">' + logo() + '<div><div class="eyebrow">Timeline nhóm</div>' +
+  const team = screen === "app" ? currentTeam() : null;
+  const title = team ? team.name : "Timeline nhóm";
+  const homeOn = screen === "home" && ui.menu !== "groups";
+  const groupOn = !homeOn;
+  const who = account();
+  return '<header class="top"><div class="top-inner"><div class="brand">' + logo() + '<div><div class="eyebrow">' + (team ? "Nhóm" : "Timeline nhóm") + '</div>' +
     (isAdmin() && team
       ? '<input class="group-name" data-act="group-name" aria-label="Tên nhóm" maxlength="60" value="' + esc(team.name) + '">'
       : '<h1 class="group-title">' + esc(title) + '</h1>') +
-    '</div></div><div class="tools">' +
+    '</div></div><nav class="site-menu" aria-label="Menu chính">' +
+    '<button type="button" class="btn ghost' + (homeOn ? " is-on" : "") + '" data-act="menu" data-id="home">Trang chủ</button>' +
+    '<button type="button" class="btn ghost' + (groupOn ? " is-on" : "") + '" data-act="menu" data-id="groups">Nhóm</button>' +
+    '</nav><div class="tools">' +
     themeSwitch() +
-    '<button type="button" class="sync ' + ui.sync + '" id="syncState" data-act="retry-sync"><i></i><span class="sync-label">' + esc(SYNC_NAME[ui.sync]) + '</span></button>' +
-    '<button type="button" class="btn ghost" data-act="share">Chia sẻ</button>' +
-    '<span class="who">' + esc(account()?.name || "") + '</span>' +
-    '<button type="button" class="btn ghost" data-act="logout">Đăng xuất</button>' +
+    (who ? '<button type="button" class="sync ' + ui.sync + '" id="syncState" data-act="retry-sync"><i></i><span class="sync-label">' + esc(SYNC_NAME[ui.sync]) + '</span></button>' +
+      '<button type="button" class="btn ghost" data-act="share">Chia sẻ</button>' +
+      '<span class="who">' + esc(who.name) + '</span>' +
+      '<button type="button" class="btn ghost" data-act="logout">Đăng xuất</button>'
+      : '<button type="button" class="btn ghost" data-act="menu" data-id="home">Đăng nhập</button>') +
     '</div></div></header>';
 }
 function renderPresets() {
@@ -1613,7 +1648,7 @@ function renderGroups() {
       "</td></tr>";
   }).join("");
   return '<section class="sheet-card"><div class="section-head"><h2>Tất cả nhóm</h2></div>' +
-    '<p class="hint">Chọn nhóm của bạn, rồi tạo plan riêng trong nhóm đó. Mọi người đã đăng nhập đều thấy cùng danh sách này.</p>' +
+    '<p class="hint">Chọn nhóm của bạn, rồi tạo plan riêng. Tạo nhóm chỉ mở sau khi đã đăng nhập.</p>' +
     '<div class="table-wrap"><table class="sheet"><thead><tr><th>Nhóm</th><th>Số plan</th><th>Tiến độ</th><th></th></tr></thead><tbody>' +
     rows + "</tbody></table></div>" +
     '<form class="row" data-act="team-form" style="margin-top:12px"><input class="text-input" data-act="team-name" data-focus="team-name" maxlength="60" placeholder="Tên nhóm mới" aria-label="Tên nhóm mới" value="' + esc(ui.teamDraft) + '">' +
@@ -1917,14 +1952,16 @@ function render() {
   syncScreen();
   const root = document.getElementById("root");
   const titleName = currentTeam()?.name || data?.groupName;
-  document.title = titleName && screen === "app" ? titleName + " · Timeline nhóm" : "Timeline nhóm";
-  if (screen === "login") root.innerHTML = renderLogin();
+  document.title = screen === "home" || (screen === "app" && ui.tab === "groups")
+    ? ((screen === "home" && ui.menu !== "groups") ? "Trang chủ · Timeline nhóm" : "Nhóm · Timeline nhóm")
+    : (titleName && screen === "app" ? titleName + " · Timeline nhóm" : "Timeline nhóm");
+  if (screen === "home" || screen === "login") root.innerHTML = renderHomePage();
   else if (screen === "welcome") root.innerHTML = renderWelcome();
   else if (screen === "setup") root.innerHTML = renderSetup();
   else if (screen === "loading") root.innerHTML = renderLoading();
   else if (screen === "error") root.innerHTML = renderError();
   else if (screen === "pick") root.innerHTML = renderPick();
-  else if (!account()) { screen = "login"; root.innerHTML = renderLogin(); }
+  else if (!account()) { screen = "home"; ui.menu = "home"; root.innerHTML = renderHomePage(); }
   else {
     const person = currentPerson();
     const editingSheet = person && canEditSheet(person.id);
@@ -2161,6 +2198,29 @@ function onClick(e) {
     return;
   }
   if (act === "logout") { logout(); return; }
+  if (act === "menu") {
+    ui.panel = null;
+    if (actEl.dataset.id === "home") {
+      ui.menu = "home";
+      screen = "home";
+      render();
+      return;
+    }
+    if (!account()) {
+      ui.menu = "groups";
+      screen = "home";
+      render();
+      toast("Đăng nhập mới tạo được nhóm");
+      return;
+    }
+    ui.menu = "groups";
+    screen = "app";
+    ui.teamId = null;
+    ui.tab = "groups";
+    saveTeam();
+    requestRender();
+    return;
+  }
   if (act === "switch-user") { logout(); return; }
   if (act === "share") { ui.panel = "share"; requestRender(); return; }
   if (act === "members") { ui.panel = "members"; requestRender(); return; }
@@ -2170,6 +2230,8 @@ function onClick(e) {
   }
   if (act === "open-team") { openRoom(HOME); return; }
   if (act === "open-group") {
+    if (!account()) { ui.menu = "groups"; screen = "home"; render(); toast("Đăng nhập mới tạo được nhóm"); return; }
+    ui.menu = "groups";
     ui.teamId = actEl.dataset.id;
     saveTeam();
     meId = myPlan()?.id || null;
@@ -2180,7 +2242,7 @@ function onClick(e) {
   if (act === "del-team") { deleteTeam(actEl.dataset.id); return; }
   if (act === "del-account") { deleteAccount(actEl.dataset.id); return; }
   if (act === "tab") {
-    if (actEl.dataset.id === "groups") { ui.teamId = null; saveTeam(); }
+    if (actEl.dataset.id === "groups") { ui.menu = "groups"; ui.teamId = null; saveTeam(); }
     ui.tab = actEl.dataset.id;
     ui.addingColumn = false;
     ui.addingPreset = false;
