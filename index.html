@@ -702,6 +702,13 @@ function normalize(state) {
     presets: canonPresets(m.presets),
     blurb: String(m.blurb || "").replace(/\s+/g, " ").trim().slice(0, 80)
   })).filter((m) => !buried(m, state.tomb)));
+  const owners = state.members.filter((m) => m.role === "owner")
+    .sort((a, b) => (a.updatedAt || 0) - (b.updatedAt || 0) || String(a.id).localeCompare(String(b.id)));
+  if (owners.length > 1) {
+    const keep = owners[0].id;
+    for (const member of state.members) if (member.role === "owner" && member.id !== keep) member.role = "member";
+    state.members = sortMembers(state.members);
+  }
   const ids = new Set(state.members.map((m) => m.id));
   state.waiting = (state.waiting || []).filter((w) => w?.id && w.name && !ids.has(w.id) && !buried(w, state.tomb))
     .map((w) => ({ id: w.id, name: cleanName(w.name) || w.name, updatedAt: w.updatedAt || 0 }))
@@ -913,15 +920,6 @@ function startLoops() {
   if (pollTimer) return;
   pollTimer = setInterval(() => { poll(); }, 2500);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
-  window.addEventListener("pagehide", () => {
-    if (!dirty || !room.id || !data) return;
-    fetch(API + "/" + encodeURIComponent(room.id), {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", "X-Bin-Key": room.key },
-      body: JSON.stringify(data),
-      keepalive: true
-    }).catch(() => {});
-  });
 }
 
 function findTask(id) {
@@ -1137,7 +1135,10 @@ function deleteColumn(id) {
     const box = ensureDay(date).cols[id];
     if (!box?.items?.length) continue;
     const dest = slotObj(date, fallback.id, true);
-    dest.items.push(...box.items.filter((t) => t.assigneeId === person.id));
+    const moved = box.items.filter((t) => t.assigneeId === person.id);
+    const now = Date.now();
+    for (const task of moved) task.movedAt = now;
+    dest.items.push(...moved);
     box.items = box.items.filter((t) => t.assigneeId !== person.id);
     box.updatedAt = Date.now();
   }
@@ -1147,7 +1148,7 @@ function deleteColumn(id) {
   commit();
 }
 function setColor(color) {
-  const person = me();
+  const person = currentPerson();
   if (!person || !canEditSheet(person.id)) return;
   if (!SWATCHES.some((s) => s.id === color) || person.color === color) return;
   person.color = color;
@@ -1759,7 +1760,7 @@ async function createSharedTeam() {
     data = blankState(owner, groupName);
     meId = owner.id;
     screen = "app";
-    ui.tab = "all";
+    ui.tab = owner.id;
     ui.date = today();
     ui.selDate = ui.date;
     ui.selSlot = "morning";
@@ -1836,7 +1837,8 @@ async function openRoom(creds) {
     setSync(dirty ? "saved" : "synced");
     screen = data.members.length ? "app" : "setup";
     if (!data.members.some((m) => m.id === meId)) meId = null;
-    ui.tab = "all";
+    ui.tab = meId || "all";
+    saveSession();
     rememberTeam();
     render();
     startLoops();
@@ -1847,7 +1849,9 @@ async function openRoom(creds) {
       data = normalize(cached);
       setSync("error");
       screen = data.members.length ? "app" : "setup";
-      if (!(meId && data.members.some((m) => m.id === meId))) { meId = null; ui.tab = "all"; }
+      if (!(meId && data.members.some((m) => m.id === meId))) meId = null;
+      ui.tab = meId || "all";
+      saveSession();
       render();
       startLoops();
       toast("Đang xem bản lưu trên máy. Chưa đồng bộ được.");
@@ -1875,12 +1879,10 @@ function goWelcome() {
 function onSubmit(e) {
   e.preventDefault();
   const act = e.target.dataset.act;
-  if (act === "create-form") createGroup();
-  if (act === "setup-form") createSharedTeam();
+  if (act === "create-form" || act === "setup-form") createSharedTeam();
   if (act === "join-form") {
-    const creds = parseHash(document.getElementById("joinLink").value);
-    if (!creds) { toast("Hãy dán đúng liên kết nhóm"); return; }
-    openRoom(creds);
+    toast("Cả nhóm dùng đúng link trang này.");
+    openRoom(HOME);
   }
   if (act === "pick-form") submitIdentity(new FormData(e.target).get("name"));
   if (act === "preset-form") addPreset(e.target.querySelector("input").value);
@@ -1894,10 +1896,10 @@ function onClick(e) {
   const act = actEl?.dataset.act;
   if (act === "toggle" || act === "text" || act === "assign" || act === "quick" || act === "group-name" || act === "add-query" || act === "rename-sheet" || act === "rename-col" || act === "blurb" || act === "new-preset" || act === "new-column" || act === "time-text" || act === "time-edit" || act === "grip" || act === "add-role" || act === "role" || act === "pick-date" || act === "stats-month" || act === "sheet-month") return;
   if (act === "theme") { setTheme(actEl.dataset.theme); return; }
-  if (act === "resume") { const saved = loadSession(); if (saved) openRoom(saved); return; }
+  if (act === "resume") { openRoom(HOME); return; }
   if (act === "retry") { if (room.id && room.key) openRoom(room); return; }
   if (act === "retry-sync") { if (dirty) flush(); else poll(); return; }
-  if (act === "go-welcome" || act === "teams") { if (act === "go-welcome") { goWelcome(); return; } ui.panel = null; screen = "welcome"; render(); return; }
+  if (act === "go-welcome" || act === "teams") { ui.panel = null; openRoom(HOME); return; }
   if (act === "copy-link") { copyLink(); return; }
   if (act === "native-share") {
     navigator.share({ title: data.groupName, url: shareUrl() }).catch(() => {});
@@ -1915,11 +1917,7 @@ function onClick(e) {
     if (actEl.classList.contains("modal-back") && e.target !== actEl) return;
     ui.panel = null; ui.move = null; requestRender(); return;
   }
-  if (act === "open-team") {
-    const team = loadTeams().find((t) => t.id === actEl.dataset.id);
-    if (team) openRoom({ id: team.id, key: team.key, memberId: team.memberId });
-    return;
-  }
+  if (act === "open-team") { openRoom(HOME); return; }
   if (act === "tab") {
     ui.tab = actEl.dataset.id;
     ui.addingColumn = false;
