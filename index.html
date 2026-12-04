@@ -318,6 +318,9 @@ try {
 <script>
 const API = "https://jsonstorage.com";
 const HOME = { id: "2Lx-QeYJc23fgN", key: "dvHyuKLlE3TA9TxhRpMN45MmRpx5sO_I" };
+const ADMIN_HASH = "fcb6817049b4df4087cbeb20a7cd0c978d61215115c243470aa1c7f746d77c09";
+const AUTH_KEY = "timeline-nhom-auth";
+const TEAM_KEY = "timeline-nhom-open-team";
 const SESSION_KEY = "timeline-nhom-session";
 const TEAMS_KEY = "timeline-nhom-teams";
 const PRESET_TEXTS = ["Họp nhóm", "Gửi báo cáo", "Check mail", "Gặp khách hàng", "Review", "Chốt đơn", "Đăng bài", "Kiểm hàng"];
@@ -335,15 +338,17 @@ const ROLE_NAME = { owner: "Chủ nhóm", admin: "Quản trị", member: "Thành
 const SYNC_NAME = { synced: "Đã đồng bộ", saved: "Đã lưu", saving: "Đang lưu…", error: "Đã lưu · chưa đồng bộ" };
 
 const ui = {
-  tab: "all", view: "day", date: today(), selDate: today(), selSlot: "morning",
+  tab: "groups", view: "day", date: today(), selDate: today(), selSlot: "morning", teamId: null,
   panel: null, addQuery: "", addRole: "member", statsMonth: today().slice(0, 7),
   confirmId: null, addingPreset: false, addingColumn: false, tune: false, showMonth: false,
-  flashId: null, move: null, error: "", sync: "saved", scrollToday: false
+  flashId: null, move: null, error: "", sync: "saved", scrollToday: false,
+  loginName: "", loginPass: "", teamDraft: "", accountName: "", accountPass: "", resetPass: {}
 };
 
 let room = { id: null, key: null };
 let data = null;
 let meId = null;
+let accountId = null;
 let screen = "welcome";
 let dirty = false;
 let flushing = false;
@@ -467,13 +472,21 @@ function setSync(mode) {
 }
 
 function me() { return data?.members?.find((m) => m.id === meId) || null; }
-function canEdit() { return ["owner", "admin", "member"].includes(me()?.role); }
-function canManage() { return ["owner", "admin"].includes(me()?.role); }
+function account() { return data?.accounts?.find((a) => a.id === accountId) || null; }
+function isAdmin() { return account()?.role === "admin"; }
+function currentTeam() { return data?.teams?.find((t) => t.id === ui.teamId) || null; }
+function teamMembers() {
+  const team = currentTeam();
+  return team ? data.members.filter((m) => m.teamId === team.id) : [];
+}
+function myPlan() { return teamMembers().find((m) => m.accountId && m.accountId === account()?.id) || null; }
+function canEdit() { return !!account(); }
+function canManage() { return isAdmin(); }
 function canEditSheet(personId) {
-  const role = me()?.role;
-  if (!role || role === "viewer" || !personId) return false;
-  if (role === "owner" || role === "admin") return true;
-  return personId === meId;
+  const person = data?.members?.find((m) => m.id === personId);
+  if (!account() || !person) return false;
+  if (isAdmin()) return true;
+  return person.accountId === account().id;
 }
 function canTouch(task) { return canEditSheet(task?.assigneeId); }
 function memberName(id) { return data.members.find((m) => m.id === id)?.name || ""; }
@@ -700,7 +713,9 @@ function normalize(state) {
     color: colorFor(m),
     columns: canonColumns(m.columns, m.updatedAt || 0),
     presets: canonPresets(m.presets),
-    blurb: String(m.blurb || "").replace(/\s+/g, " ").trim().slice(0, 80)
+    blurb: String(m.blurb || "").replace(/\s+/g, " ").trim().slice(0, 80),
+    teamId: /^[\w-]{1,40}$/.test(String(m.teamId || "")) ? String(m.teamId) : "",
+    accountId: /^[\w-]{1,40}$/.test(String(m.accountId || "")) ? String(m.accountId) : ""
   })).filter((m) => !buried(m, state.tomb)));
   const owners = state.members.filter((m) => m.role === "owner")
     .sort((a, b) => (a.updatedAt || 0) - (b.updatedAt || 0) || String(a.id).localeCompare(String(b.id)));
@@ -709,6 +724,28 @@ function normalize(state) {
     for (const member of state.members) if (member.role === "owner" && member.id !== keep) member.role = "member";
     state.members = sortMembers(state.members);
   }
+  state.accounts = (state.accounts || []).filter((a) => a?.id && a.name && /^[a-f0-9]{64}$/.test(String(a.passHash || "")) && !buried(a, state.tomb))
+    .map((a) => ({
+      id: String(a.id),
+      name: cleanName(a.name) || a.name,
+      passHash: String(a.passHash),
+      role: a.role === "admin" ? "admin" : "member",
+      updatedAt: a.updatedAt || 0
+    }));
+  if (!state.accounts.some((a) => a.id === "acc-thang")) {
+    delete state.tomb["acc-thang"];
+    state.accounts.unshift({ id: "acc-thang", name: "Thăng", passHash: ADMIN_HASH, role: "admin", updatedAt: 1 });
+  }
+  if (!state.accounts.some((a) => a.role === "admin")) {
+    const seeded = state.accounts.find((a) => a.id === "acc-thang");
+    if (seeded) seeded.role = "admin";
+  }
+  state.accounts.sort((a, b) => (a.role === "admin" ? 0 : 1) - (b.role === "admin" ? 0 : 1) || a.name.localeCompare(b.name, "vi"));
+  state.teams = (state.teams || []).filter((t) => t?.id && t.name && /^[\w-]{1,40}$/.test(String(t.id)) && !buried(t, state.tomb))
+    .map((t) => ({ id: String(t.id), name: cleanName(t.name).slice(0, 60) || t.name, updatedAt: t.updatedAt || 0 }));
+  if (!state.teams.length) state.teams = [{ id: "team-home", name: state.groupName || "Nhóm chính", updatedAt: state.groupUpdatedAt || 1 }];
+  const homeId = state.teams[0].id;
+  for (const member of state.members) if (!state.teams.some((t) => t.id === member.teamId)) member.teamId = homeId;
   const ids = new Set(state.members.map((m) => m.id));
   state.waiting = (state.waiting || []).filter((w) => w?.id && w.name && !ids.has(w.id) && !buried(w, state.tomb))
     .map((w) => ({ id: w.id, name: cleanName(w.name) || w.name, updatedAt: w.updatedAt || 0 }))
@@ -745,6 +782,8 @@ function mergeState(a = {}, b = {}) {
     groupName: groupFromA ? (a.groupName || b.groupName) : (b.groupName || a.groupName),
     groupUpdatedAt: Math.max(a.groupUpdatedAt || 0, b.groupUpdatedAt || 0),
     members: mergeRecords(a.members, b.members, tomb),
+    accounts: mergeRecords(a.accounts, b.accounts, tomb),
+    teams: mergeRecords(a.teams, b.teams, tomb),
     waiting: mergeRecords(a.waiting, b.waiting, tomb),
     presets: mergeRecords(a.presets, b.presets, tomb),
     days, tomb
@@ -759,7 +798,7 @@ function fingerprint(state) {
   for (const k of Object.keys(state.tomb || {}).sort()) tomb[k] = state.tomb[k];
   return JSON.stringify({
     groupName: state.groupName, groupUpdatedAt: state.groupUpdatedAt,
-    members: state.members, waiting: state.waiting, presets: state.presets, days, tomb
+    members: state.members, accounts: state.accounts, teams: state.teams, waiting: state.waiting, presets: state.presets, days, tomb
   });
 }
 function blankState(owner, groupName) {
@@ -1234,6 +1273,165 @@ function removeMember(id) {
     requestRender();
   }
 }
+function loadAuth() {
+  try { return localStorage.getItem(AUTH_KEY) || ""; } catch { return ""; }
+}
+function saveAuth() {
+  try {
+    if (accountId) localStorage.setItem(AUTH_KEY, accountId);
+    else localStorage.removeItem(AUTH_KEY);
+  } catch { /* ignore */ }
+}
+function loadTeam() {
+  try { return localStorage.getItem(TEAM_KEY) || ""; } catch { return ""; }
+}
+function saveTeam() {
+  try {
+    if (ui.teamId) localStorage.setItem(TEAM_KEY, ui.teamId);
+    else localStorage.removeItem(TEAM_KEY);
+  } catch { /* ignore */ }
+}
+async function sha256(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(text)));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function claimPlans() {
+  const who = account();
+  if (!who) return false;
+  let changed = false;
+  for (const member of data.members) {
+    if (member.accountId || fold(member.name) !== fold(who.name)) continue;
+    member.accountId = who.id;
+    member.updatedAt = Date.now();
+    changed = true;
+  }
+  return changed;
+}
+async function login(name, password) {
+  const found = data.accounts.find((a) => fold(a.name) === fold(name));
+  const hash = await sha256(password);
+  if (!found || found.passHash !== hash) { toast("Sai tên đăng nhập hoặc mật khẩu"); return; }
+  ui.loginName = "";
+  ui.loginPass = "";
+  accountId = found.id;
+  saveAuth();
+  screen = "app";
+  ui.teamId = data.teams.some((t) => t.id === loadTeam()) ? loadTeam() : null;
+  const changed = claimPlans();
+  meId = myPlan()?.id || null;
+  ui.tab = ui.teamId ? (meId || "all") : "groups";
+  if (changed) commit();
+  else render();
+  toast("Đã đăng nhập");
+}
+function logout() {
+  accountId = null;
+  saveAuth();
+  ui.teamId = null;
+  ui.tab = "groups";
+  ui.panel = null;
+  screen = "login";
+  ui.loginName = "";
+  ui.loginPass = "";
+  render();
+}
+function enterApp() {
+  accountId = loadAuth();
+  if (!account()) {
+    accountId = null;
+    saveAuth();
+    screen = "login";
+    render();
+    startLoops();
+    return;
+  }
+  ui.teamId = data.teams.some((t) => t.id === loadTeam()) ? loadTeam() : null;
+  screen = "app";
+  const changed = claimPlans();
+  meId = myPlan()?.id || null;
+  ui.tab = ui.teamId ? (meId || "all") : "groups";
+  saveSession();
+  rememberTeam();
+  if (changed) commit();
+  else render();
+  startLoops();
+}
+function createTeam(raw) {
+  if (!account()) return;
+  const name = cleanName(raw).slice(0, 60);
+  if (!name) { toast("Hãy đặt tên nhóm"); return; }
+  if (data.teams.some((t) => fold(t.name) === fold(name))) { toast("Nhóm này đã có"); return; }
+  ui.teamDraft = "";
+  const team = { id: "t" + uid().replace(/-/g, "").slice(0, 12), name, updatedAt: Date.now() };
+  data.teams.push(team);
+  ui.teamId = team.id;
+  ui.tab = "all";
+  saveTeam();
+  commit();
+  toast("Đã tạo nhóm " + name);
+}
+function deleteTeam(id) {
+  if (!isAdmin()) return;
+  const team = data.teams.find((t) => t.id === id);
+  if (!team) return;
+  if (data.teams.length < 2) { toast("Giữ lại ít nhất một nhóm"); return; }
+  if (!confirm("Xoá nhóm " + team.name + " và các plan trong nhóm?")) return;
+  const now = Date.now();
+  data.tomb[id] = now;
+  for (const member of data.members.filter((m) => m.teamId === id)) data.tomb[member.id] = now;
+  data.teams = data.teams.filter((t) => t.id !== id);
+  data.members = data.members.filter((m) => m.teamId !== id);
+  if (ui.teamId === id) { ui.teamId = null; ui.tab = "groups"; saveTeam(); }
+  commit();
+}
+function createMyPlan() {
+  const team = currentTeam();
+  const who = account();
+  if (!team || !who) { toast("Hãy vào một nhóm trước"); return; }
+  const existing = data.members.find((m) => m.teamId === team.id && m.accountId === who.id);
+  if (existing) { ui.tab = existing.id; meId = existing.id; requestRender(); return; }
+  const now = Date.now();
+  const person = {
+    id: uid(), name: who.name, role: "member", updatedAt: now,
+    color: SWATCHES[data.members.length % SWATCHES.length].id,
+    columns: defaultColumns(now), presets: starterPresets(now), blurb: "",
+    teamId: team.id, accountId: who.id
+  };
+  data.members.push(person);
+  meId = person.id;
+  ui.tab = person.id;
+  commit();
+  toast("Đã tạo plan của " + who.name);
+}
+async function addAccount(name, password) {
+  if (!isAdmin()) return;
+  const clean = cleanName(name);
+  if (!clean || String(password || "").length < 4) { toast("Cần tên và mật khẩu ít nhất 4 ký tự"); return; }
+  if (data.accounts.some((a) => fold(a.name) === fold(clean))) { toast("Tài khoản này đã có"); return; }
+  ui.accountName = "";
+  ui.accountPass = "";
+  data.accounts.push({ id: uid(), name: clean, passHash: await sha256(password), role: "member", updatedAt: Date.now() });
+  commit();
+  toast("Đã lưu tài khoản " + clean);
+}
+async function resetPassword(id, password) {
+  if (!isAdmin()) return;
+  const row = data.accounts.find((a) => a.id === id);
+  if (!row || String(password || "").length < 4) { toast("Mật khẩu mới ít nhất 4 ký tự"); return; }
+  delete ui.resetPass[id];
+  row.passHash = await sha256(password);
+  row.updatedAt = Date.now();
+  commit();
+  toast("Đã đặt lại mật khẩu của " + row.name);
+}
+function deleteAccount(id) {
+  if (!isAdmin() || id === account()?.id) return;
+  const row = data.accounts.find((a) => a.id === id);
+  if (!row || row.id === "acc-thang") { toast("Không xoá tài khoản admin gốc"); return; }
+  data.tomb[id] = Date.now();
+  data.accounts = data.accounts.filter((a) => a.id !== id);
+  commit();
+}
 function setRole(id, role) {
   if (!canManage()) return;
   const member = data.members.find((m) => m.id === id);
@@ -1340,17 +1538,29 @@ function renderPick() {
     (pending ? '<p class="hint">Đã gửi tên ' + esc(pending.name) + '. Khi chủ nhóm thêm bạn, trang sẽ tự mở.</p>' : '<p class="hint">Chủ nhóm gõ đúng tên này là tab của bạn xuất hiện.</p>') +
     '</form><p><button class="btn" type="button" data-act="copy-link">Chép liên kết nhóm</button></p></div></div>';
 }
+function renderLogin() {
+  return '<div class="gate"><div class="card stack"><div class="home-top">' + themeSwitch() + '</div>' + logo() +
+    '<div class="eyebrow">Timeline nhóm</div><h1>Đăng nhập</h1>' +
+    '<p class="hint">Có link vẫn phải đăng nhập. Mỗi người vào cùng một giao diện, rồi chọn nhóm của mình để tạo plan.</p>' +
+    '<form class="stack" data-act="login-form"><label for="loginName">Tên đăng nhập</label>' +
+    '<input class="text-input" id="loginName" data-act="login-name" data-focus="login-name" maxlength="40" autocomplete="username" required placeholder="Tên đăng nhập" value="' + esc(ui.loginName) + '">' +
+    '<label for="loginPass">Mật khẩu</label>' +
+    '<input class="text-input" id="loginPass" data-act="login-pass" data-focus="login-pass" type="password" maxlength="80" autocomplete="current-password" required placeholder="Mật khẩu" value="' + esc(ui.loginPass) + '">' +
+    '<button class="btn primary" type="submit">Đăng nhập</button></form></div></div>';
+}
 function renderHeader() {
-  const who = me();
+  const team = currentTeam();
+  const title = team ? team.name : "Các nhóm";
   return '<header class="top"><div class="top-inner"><div class="brand">' + logo() + '<div><div class="eyebrow">Timeline nhóm</div>' +
-    (canManage()
-      ? '<input class="group-name" data-act="group-name" aria-label="Tên team" maxlength="60" value="' + esc(data.groupName) + '">'
-      : '<h1 class="group-title">' + esc(data.groupName) + '</h1>') +
+    (isAdmin() && team
+      ? '<input class="group-name" data-act="group-name" aria-label="Tên nhóm" maxlength="60" value="' + esc(team.name) + '">'
+      : '<h1 class="group-title">' + esc(title) + '</h1>') +
     '</div></div><div class="tools">' +
     themeSwitch() +
     '<button type="button" class="sync ' + ui.sync + '" id="syncState" data-act="retry-sync"><i></i><span class="sync-label">' + esc(SYNC_NAME[ui.sync]) + '</span></button>' +
     '<button type="button" class="btn ghost" data-act="share">Chia sẻ</button>' +
-    '<button type="button" class="btn ghost" data-act="members">' + (who ? esc(who.name) : "Nhóm") + '</button>' +
+    '<span class="who">' + esc(account()?.name || "") + '</span>' +
+    '<button type="button" class="btn ghost" data-act="logout">Đăng xuất</button>' +
     '</div></div></header>';
 }
 function renderPresets() {
@@ -1379,13 +1589,49 @@ function renderNav() {
     '<button type="button" data-act="view" data-view="week" aria-pressed="' + (ui.view === "week") + '" class="' + (ui.view === "week" ? "is-on" : "") + '">Tuần</button></div></div>';
 }
 function renderTabs() {
-  const tabs = [["all", "Tổng", false], ["stats", "Thống kê", false], ...data.members.map((m) => [m.id, m.name, true])];
-  const canMake = !me();
+  const tabs = [["groups", "Tất cả nhóm", false]];
+  if (currentTeam()) {
+    tabs.push(["all", "Tổng", false], ["stats", "Thống kê", false]);
+    for (const member of teamMembers()) tabs.push([member.id, member.name, true]);
+  }
+  if (isAdmin()) tabs.push(["admin", "Admin", false]);
+  const canMake = currentTeam() && !myPlan();
   return '<div class="tabbar"><div class="tabs" role="tablist">' + tabs.map(([id, label, person]) =>
     '<button type="button" class="tab' + (ui.tab === id ? " is-on" : "") + '" role="tab" aria-selected="' + (ui.tab === id) + '" data-act="tab" data-id="' + esc(id) + '" title="' + esc(label) + '">' +
     (person ? '<span class="avatar' + (id === meId ? " is-me" : "") + '" style="background:' + swatchById(data.members.find((m) => m.id === id)?.color).solid + '">' + esc(initial(label)) + "</span>" : "") +
     '<span class="tab-label">' + esc(label) + "</span></button>").join("") +
-    '</div>' + (canMake ? '<button type="button" class="tab tab-add" data-act="add-person">＋ Kế hoạch của tôi</button>' : "") + "</div>";
+    '</div>' + (canMake ? '<button type="button" class="tab tab-add" data-act="add-person">＋ Plan của tôi</button>' : "") + "</div>";
+}
+function renderGroups() {
+  const rows = data.teams.map((team) => {
+    const people = data.members.filter((m) => m.teamId === team.id);
+    const tasks = allTasks().filter((t) => people.some((m) => m.id === t.assigneeId));
+    const st = statsOf(tasks);
+    return '<tr><th scope="row">' + esc(team.name) + '</th><td class="num">' + people.length + '</td><td class="num">' + esc(ratioCell(st)) + '</td><td>' +
+      '<button type="button" class="btn small primary" data-act="open-group" data-id="' + esc(team.id) + '">Vào nhóm</button>' +
+      (isAdmin() && data.teams.length > 1 ? ' <button type="button" class="btn small danger" data-act="del-team" data-id="' + esc(team.id) + '">Xoá</button>' : "") +
+      "</td></tr>";
+  }).join("");
+  return '<section class="sheet-card"><div class="section-head"><h2>Tất cả nhóm</h2></div>' +
+    '<p class="hint">Chọn nhóm của bạn, rồi tạo plan riêng trong nhóm đó. Mọi người đã đăng nhập đều thấy cùng danh sách này.</p>' +
+    '<div class="table-wrap"><table class="sheet"><thead><tr><th>Nhóm</th><th>Số plan</th><th>Tiến độ</th><th></th></tr></thead><tbody>' +
+    rows + "</tbody></table></div>" +
+    '<form class="row" data-act="team-form" style="margin-top:12px"><input class="text-input" data-act="team-name" data-focus="team-name" maxlength="60" placeholder="Tên nhóm mới" aria-label="Tên nhóm mới" value="' + esc(ui.teamDraft) + '">' +
+    '<button class="btn primary" type="submit">Tạo nhóm</button></form></section>';
+}
+function renderAdmin() {
+  const rows = data.accounts.map((a) => '<tr><th scope="row">' + esc(a.name) + '</th><td>' + (a.role === "admin" ? "Admin" : "Thành viên") + '</td><td>' +
+    '<form class="row" data-act="reset-form" data-id="' + esc(a.id) + '"><input class="text-input" data-act="reset-pass" data-focus="reset:' + esc(a.id) + '" type="password" maxlength="80" placeholder="Mật khẩu mới" aria-label="Mật khẩu mới của ' + esc(a.name) + '" value="' + esc(ui.resetPass[a.id] || "") + '">' +
+    '<button class="btn small primary" type="submit">Lưu</button></form></td><td>' +
+    (a.id === account()?.id || a.id === "acc-thang" ? "" : '<button type="button" class="btn small danger" data-act="del-account" data-id="' + esc(a.id) + '">Xoá</button>') +
+    "</td></tr>").join("");
+  return '<section class="sheet-card"><div class="section-head"><h2>Tài khoản</h2></div>' +
+    '<p class="hint">Mật khẩu được khóa, không xem lại được. Cần đổi thì đặt mật khẩu mới rồi bấm Lưu.</p>' +
+    '<div class="table-wrap"><table class="sheet"><thead><tr><th>Tên đăng nhập</th><th>Vai trò</th><th>Đặt mật khẩu</th><th></th></tr></thead><tbody>' +
+    rows + "</tbody></table></div>" +
+    '<form class="row" data-act="account-form" style="margin-top:12px"><input class="text-input" data-act="account-name" data-focus="account-name" maxlength="40" placeholder="Tên đăng nhập" aria-label="Tên đăng nhập mới" value="' + esc(ui.accountName) + '">' +
+    '<input class="text-input" data-act="account-pass" data-focus="account-pass" type="password" maxlength="80" placeholder="Mật khẩu" aria-label="Mật khẩu mới" value="' + esc(ui.accountPass) + '">' +
+    '<button class="btn primary" type="submit">Thêm tài khoản</button></form></section>';
 }
 function renderAddPanel() {
   const q = ui.addQuery.trim();
@@ -1433,23 +1679,24 @@ function personDayTasks(person, date) {
 function renderOverview() {
   const dates = ui.view === "week" ? weekDates(ui.date) : [ui.date];
   const mine = me();
-  const intro = mine ? "" : '<p class="context">Bấm <strong>＋ Kế hoạch của tôi</strong> và gõ tên để thêm phần của bạn vào bản này.</p>';
+  const people = teamMembers();
+  const intro = mine ? "" : '<p class="context">Bấm <strong>＋ Plan của tôi</strong> để thêm sheet của bạn trong nhóm này.</p>';
   return intro + dates.map((date) => {
     const isToday = date === today();
-    const all = data.members.flatMap((m) => personDayTasks(m, date));
+    const all = people.flatMap((m) => personDayTasks(m, date));
     const score = statsOf(all);
     const head = '<section class="day' + (isToday ? " is-today" : "") + '"><div class="day-head"><h2>' + esc(formatFull(date)) +
       (isToday ? '<span class="today-chip">Hôm nay</span>' : "") + '</h2><div class="score">' + esc(scoreText(score)) +
       (score.total ? '<span class="meter"><span style="width:' + score.p + '%"></span></span>' : "") + "</div></div>";
     if (ui.view === "week") {
-      const rows = data.members.map((m) => {
+      const rows = people.map((m) => {
         const st = statsOf(personDayTasks(m, date));
         return '<tr class="person-row" data-act="tab" data-id="' + esc(m.id) + '"><th scope="row">' + esc(m.name) + '</th><td class="num">' + esc(ratioCell(st)) + "</td></tr>";
       }).join("");
       return head + '<div class="table-wrap"><table class="sheet"><thead><tr><th>Người</th><th>Tiến độ</th></tr></thead><tbody>' +
         rows + "</tbody></table></div></section>";
     }
-    const cards = data.members.map((m) => {
+    const cards = people.map((m) => {
       const st = statsOf(personDayTasks(m, date));
       const cols = (m.columns || []).map((col) => {
         const list = columnTasks(m, date, col.id);
@@ -1562,15 +1809,16 @@ function renderSheet(person) {
 }
 function renderStats() {
   const ym = ui.statsMonth || today().slice(0, 7);
-  const tasks = allTasks().filter((t) => t.date.slice(0, 7) === ym);
-  const ids = new Set(data.members.map((m) => m.id));
-  const orphans = tasks.filter((t) => !ids.has(t.assigneeId));
-  const people = data.members.map((m) => ({ member: m, st: statsOf(tasks.filter((t) => t.assigneeId === m.id)) }));
+  const roster = teamMembers();
+  const ids = new Set(roster.map((m) => m.id));
+  const tasks = allTasks().filter((t) => t.date.slice(0, 7) === ym && ids.has(t.assigneeId));
+  const orphans = [];
+  const people = roster.map((m) => ({ member: m, st: statsOf(tasks.filter((t) => t.assigneeId === m.id)) }));
   const group = statsOf(tasks);
-  const head = data.members.map((m) => "<th>" + esc(m.name) + "</th>").join("") + (orphans.length ? "<th>Đã rời nhóm</th>" : "") + "<th>Cả ngày</th>";
+  const head = roster.map((m) => "<th>" + esc(m.name) + "</th>").join("") + "<th>Cả ngày</th>";
   const days = monthDates(ym).map((date) => {
     const dayTasks = tasks.filter((t) => t.date === date);
-    const cells = data.members.map((m) => '<td class="num">' + esc(ratioCell(statsOf(dayTasks.filter((t) => t.assigneeId === m.id)))) + "</td>").join("");
+    const cells = roster.map((m) => '<td class="num">' + esc(ratioCell(statsOf(dayTasks.filter((t) => t.assigneeId === m.id)))) + "</td>").join("");
     const extra = orphans.length ? '<td class="num">' + esc(ratioCell(statsOf(dayTasks.filter((t) => !ids.has(t.assigneeId))))) + "</td>" : "";
     return '<tr class="' + (date === today() ? "is-today" : "") + '"><th class="sticky" scope="row">' + esc(formatShort(date)) + "</th>" + cells + extra +
       '<td class="num"><strong>' + esc(ratioCell(statsOf(dayTasks))) + "</strong></td></tr>";
@@ -1633,7 +1881,9 @@ function syncScreen() {
     if (ui.tab !== "all" && ui.tab !== "stats") ui.tab = "all";
     toast("Tab của bạn không còn trong nhóm");
   }
-  if (ui.tab !== "all" && ui.tab !== "stats" && !data.members.some((m) => m.id === ui.tab)) ui.tab = "all";
+  const allowed = new Set(["groups", "all", "stats", "admin", ...teamMembers().map((m) => m.id)]);
+  if (!allowed.has(ui.tab) || (ui.tab === "admin" && !isAdmin())) ui.tab = currentTeam() ? "all" : "groups";
+  meId = myPlan()?.id || null;
 }
 function captureFocus() {
   const el = document.activeElement;
@@ -1655,7 +1905,7 @@ function restoreFocus(saved) {
 }
 function isEditingText() {
   const el = document.activeElement;
-  return !!(el && (el.isContentEditable || el.type === "time" || el.id === "myName" || el.id === "groupNameInput" || el.dataset?.act === "group-name" || el.dataset?.act === "rename-sheet" || el.dataset?.act === "rename-col" || el.dataset?.act === "blurb" || el.dataset?.act === "time-text"));
+  return !!(el && (el.isContentEditable || el.type === "time" || el.type === "password" || el.id === "myName" || el.id === "groupNameInput" || el.id === "loginName" || el.dataset?.act === "group-name" || el.dataset?.act === "rename-sheet" || el.dataset?.act === "rename-col" || el.dataset?.act === "blurb" || el.dataset?.act === "time-text" || el.dataset?.act === "login-name" || el.dataset?.act === "account-name" || el.dataset?.act === "team-name"));
 }
 function requestRender() {
   if (dragging || isEditingText()) { renderPending = true; return; }
@@ -1666,21 +1916,28 @@ function requestRender() {
 function render() {
   syncScreen();
   const root = document.getElementById("root");
-  document.title = data?.groupName && screen === "app" ? data.groupName + " · Timeline nhóm" : "Timeline nhóm";
-  if (screen === "welcome") root.innerHTML = renderWelcome();
+  const titleName = currentTeam()?.name || data?.groupName;
+  document.title = titleName && screen === "app" ? titleName + " · Timeline nhóm" : "Timeline nhóm";
+  if (screen === "login") root.innerHTML = renderLogin();
+  else if (screen === "welcome") root.innerHTML = renderWelcome();
   else if (screen === "setup") root.innerHTML = renderSetup();
   else if (screen === "loading") root.innerHTML = renderLoading();
   else if (screen === "error") root.innerHTML = renderError();
   else if (screen === "pick") root.innerHTML = renderPick();
+  else if (!account()) { screen = "login"; root.innerHTML = renderLogin(); }
   else {
     const person = currentPerson();
     const editingSheet = person && canEditSheet(person.id);
+    const wide = ui.tab === "groups" || ui.tab === "admin" || !currentTeam();
+    const main = ui.tab === "admin" ? renderAdmin()
+      : (ui.tab === "groups" || !currentTeam()) ? renderGroups()
+      : ui.tab === "stats" ? renderStats()
+      : person ? '<div class="sheet-wrap" style="' + styleOf(person.color) + '">' + renderDays() + renderSheet(person) + "</div>"
+      : renderOverview();
     root.innerHTML = '<div class="page">' + renderHeader() + '<main class="wrap">' +
-      (ui.tab === "stats" ? "" : (editingSheet ? renderPresets() : "") + renderNav()) + renderTabs() +
-      (ui.panel === "add" ? renderAddPanel() : "") +
-      (ui.tab === "stats" ? renderStats() : person ? '<div class="sheet-wrap" style="' + styleOf(person.color) + '">' + renderDays() + renderSheet(person) + "</div>" : renderOverview()) +
-      "</main>" + (ui.panel === "share" ? renderShare() : "") + (ui.panel === "members" ? renderMembers() : "") +
-      (ui.panel === "move" ? renderMove() : "") + "</div>";
+      (wide || ui.tab === "stats" ? "" : (editingSheet ? renderPresets() : "") + renderNav()) + renderTabs() +
+      main +
+      "</main>" + (ui.panel === "share" ? renderShare() : "") + (ui.panel === "move" ? renderMove() : "") + "</div>";
     setSync(ui.sync);
   }
   if (ui.scrollToday) {
@@ -1835,25 +2092,14 @@ async function openRoom(creds) {
     } else data = normalize(remote);
     saveCache();
     setSync(dirty ? "saved" : "synced");
-    screen = data.members.length ? "app" : "setup";
-    if (!data.members.some((m) => m.id === meId)) meId = null;
-    ui.tab = meId || "all";
-    saveSession();
-    rememberTeam();
-    render();
-    startLoops();
+    enterApp();
   } catch (err) {
     console.error(err);
     const cached = loadCache();
     if (cached?.members && err.message !== "missing") {
       data = normalize(cached);
       setSync("error");
-      screen = data.members.length ? "app" : "setup";
-      if (!(meId && data.members.some((m) => m.id === meId))) meId = null;
-      ui.tab = meId || "all";
-      saveSession();
-      render();
-      startLoops();
+      enterApp();
       toast("Đang xem bản lưu trên máy. Chưa đồng bộ được.");
       return;
     }
@@ -1879,6 +2125,10 @@ function goWelcome() {
 function onSubmit(e) {
   e.preventDefault();
   const act = e.target.dataset.act;
+  if (act === "login-form") login(document.getElementById("loginName").value, document.getElementById("loginPass").value);
+  if (act === "team-form") createTeam(e.target.querySelector("input").value);
+  if (act === "account-form") addAccount(e.target.querySelector("[data-act=account-name]").value, e.target.querySelector("[data-act=account-pass]").value);
+  if (act === "reset-form") resetPassword(e.target.dataset.id, e.target.querySelector("input").value);
   if (act === "create-form" || act === "setup-form") createSharedTeam();
   if (act === "join-form") {
     toast("Cả nhóm dùng đúng link trang này.");
@@ -1894,7 +2144,7 @@ function onSubmit(e) {
 function onClick(e) {
   const actEl = e.target.closest("[data-act]");
   const act = actEl?.dataset.act;
-  if (act === "toggle" || act === "text" || act === "assign" || act === "quick" || act === "group-name" || act === "add-query" || act === "rename-sheet" || act === "rename-col" || act === "blurb" || act === "new-preset" || act === "new-column" || act === "time-text" || act === "time-edit" || act === "grip" || act === "add-role" || act === "role" || act === "pick-date" || act === "stats-month" || act === "sheet-month") return;
+  if (act === "toggle" || act === "text" || act === "assign" || act === "quick" || act === "group-name" || act === "add-query" || act === "rename-sheet" || act === "rename-col" || act === "blurb" || act === "new-preset" || act === "new-column" || act === "time-text" || act === "time-edit" || act === "grip" || act === "login-name" || act === "login-pass" || act === "account-name" || act === "account-pass" || act === "reset-pass" || act === "team-name" || act === "add-role" || act === "role" || act === "pick-date" || act === "stats-month" || act === "sheet-month") return;
   if (act === "theme") { setTheme(actEl.dataset.theme); return; }
   if (act === "resume") { openRoom(HOME); return; }
   if (act === "retry") { if (room.id && room.key) openRoom(room); return; }
@@ -1910,7 +2160,8 @@ function onClick(e) {
     else { ui.confirmId = actEl.dataset.id; requestRender(); }
     return;
   }
-  if (act === "switch-user") { meId = null; saveSession(); ui.panel = null; ui.tab = "all"; screen = "app"; render(); return; }
+  if (act === "logout") { logout(); return; }
+  if (act === "switch-user") { logout(); return; }
   if (act === "share") { ui.panel = "share"; requestRender(); return; }
   if (act === "members") { ui.panel = "members"; requestRender(); return; }
   if (act === "close-panel") {
@@ -1918,7 +2169,18 @@ function onClick(e) {
     ui.panel = null; ui.move = null; requestRender(); return;
   }
   if (act === "open-team") { openRoom(HOME); return; }
+  if (act === "open-group") {
+    ui.teamId = actEl.dataset.id;
+    saveTeam();
+    meId = myPlan()?.id || null;
+    ui.tab = meId || "all";
+    requestRender();
+    return;
+  }
+  if (act === "del-team") { deleteTeam(actEl.dataset.id); return; }
+  if (act === "del-account") { deleteAccount(actEl.dataset.id); return; }
   if (act === "tab") {
+    if (actEl.dataset.id === "groups") { ui.teamId = null; saveTeam(); }
     ui.tab = actEl.dataset.id;
     ui.addingColumn = false;
     ui.addingPreset = false;
@@ -1930,13 +2192,7 @@ function onClick(e) {
   if (act === "set-color") { setColor(actEl.dataset.color); return; }
   if (act === "adding-column") { ui.addingColumn = true; requestRender(); setTimeout(() => document.querySelector("[data-focus='new-column']")?.focus(), 0); return; }
   if (act === "del-column") { deleteColumn(actEl.dataset.id); return; }
-  if (act === "add-person") {
-    ui.panel = ui.panel === "add" ? null : "add";
-    if (ui.panel === "add") ui.addQuery = "";
-    requestRender();
-    setTimeout(() => document.querySelector("[data-focus='add-query']")?.focus(), 0);
-    return;
-  }
+  if (act === "add-person") { createMyPlan(); return; }
   if (act === "add-submit" || act === "pick-suggestion") {
     if (act === "pick-suggestion") ui.addQuery = actEl.dataset.name;
     submitAddPerson();
@@ -2025,12 +2281,18 @@ function onInput(e) {
   const el = e.target;
   const act = el.dataset?.act;
   if (act === "text") updateTaskText(el.dataset.id, el.textContent.replace(/\u00a0/g, " "), false);
-  if (act === "group-name" && canManage()) {
-    data.groupName = el.value.slice(0, 60);
-    data.groupUpdatedAt = Date.now();
+  if (act === "group-name" && isAdmin() && currentTeam()) {
+    currentTeam().name = el.value.slice(0, 60);
+    currentTeam().updatedAt = Date.now();
     markDirty();
   }
   if (act === "add-query") { ui.addQuery = el.value; requestRender(); }
+  if (act === "login-name") ui.loginName = el.value;
+  if (act === "login-pass") ui.loginPass = el.value;
+  if (act === "team-name") ui.teamDraft = el.value;
+  if (act === "account-name") ui.accountName = el.value;
+  if (act === "account-pass") ui.accountPass = el.value;
+  if (act === "reset-pass") ui.resetPass[el.closest("form")?.dataset.id || ""] = el.value;
   if (act === "move-date" && ui.move) ui.move.date = el.value;
 }
 function onKey(e) {
@@ -2107,14 +2369,11 @@ function onFocusOut(e) {
     if (renderPending) { renderPending = false; requestRender(); }
   }
   if (el.dataset?.act === "group-name") {
+    const team = currentTeam();
     const name = el.value.replace(/\s+/g, " ").trim().slice(0, 60);
-    if (!name) {
-      data.groupName = "Nhóm công việc";
-      data.groupUpdatedAt = Date.now();
-      markDirty();
-    } else if (name !== data.groupName) {
-      data.groupName = name;
-      data.groupUpdatedAt = Date.now();
+    if (team && isAdmin()) {
+      team.name = name || team.name;
+      team.updatedAt = Date.now();
       markDirty();
     }
     if (renderPending) { renderPending = false; requestRender(); }
