@@ -179,6 +179,13 @@ try {
   .task-text:focus { background: var(--bg); outline: none; }
   .task-text:empty:before { content: "Việc chưa có tên"; color: var(--muted); }
   .task.is-done .task-text { text-decoration: line-through; color: var(--muted); }
+  .task.has-time { grid-template-areas: "check when when when" "check text move del"; }
+  .can-drag .task.has-time { grid-template-areas: "grip check when when when" "grip check text move del"; }
+  .task.is-locked.has-time, .can-drag .task.is-locked.has-time { grid-template-columns: 28px minmax(0, 1fr); grid-template-areas: "check when" "check text"; }
+  .when { grid-area: when; display: flex; align-items: center; gap: 4px; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 13px; }
+  .when input, .time-add input[type="time"] { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 4px 6px; }
+  .time-add { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+  .time-add .text-input { flex: 1; min-width: 140px; }
   .assign { grid-area: assign; width: 100%; }
   .move { grid-area: move; }
   .del { grid-area: del; }
@@ -283,10 +290,12 @@ try {
       grid-template-columns: 28px minmax(0, 1fr) 36px 36px;
       grid-template-areas: "check text move del";
     }
+    .task.has-time, .can-drag .task.has-time { grid-template-areas: "check when when when" "check text move del"; }
     .task.is-locked, .can-drag .task.is-locked {
       grid-template-columns: 28px minmax(0, 1fr);
       grid-template-areas: "check text";
     }
+    .task.is-locked.has-time, .can-drag .task.is-locked.has-time { grid-template-areas: "check when" "check text"; }
     .grip, .can-drag .grip { display: none; }
     .score { font-size: 13px; }
     .day-head h2 { font-size: 16px; }
@@ -553,14 +562,33 @@ function ensureDay(date) {
   return day;
 }
 
+function clock(value) {
+  const match = /^(\d{2}):(\d{2})$/.exec(String(value || ""));
+  if (!match) return "";
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return "";
+  return match[1] + ":" + match[2];
+}
+function minutesOf(value) {
+  const c = clock(value);
+  if (!c) return null;
+  const [hour, minute] = c.split(":").map(Number);
+  return hour * 60 + minute;
+}
+function fromMinutes(total) {
+  const clamped = Math.max(0, Math.min(23 * 60 + 59, total));
+  return String(Math.floor(clamped / 60)).padStart(2, "0") + ":" + String(clamped % 60).padStart(2, "0");
+}
 function canonTask(t) {
   return {
     id: t.id, text: t.text || "", textAt: t.textAt || 0, done: !!t.done, doneAt: t.doneAt || 0,
-    assigneeId: t.assigneeId || "", assigneeName: t.assigneeName || "", assignAt: t.assignAt || 0, movedAt: t.movedAt || 0
+    assigneeId: t.assigneeId || "", assigneeName: t.assigneeName || "", assignAt: t.assignAt || 0, movedAt: t.movedAt || 0,
+    start: clock(t.start), end: clock(t.end), timeAt: t.timeAt || 0
   };
 }
 function activity(t) {
-  return Math.max(t.updatedAt || 0, t.textAt || 0, t.doneAt || 0, t.assignAt || 0, t.movedAt || 0, 1);
+  return Math.max(t.updatedAt || 0, t.textAt || 0, t.doneAt || 0, t.assignAt || 0, t.movedAt || 0, t.timeAt || 0, 1);
 }
 function buried(item, tomb) { return (tomb[item.id] || 0) >= activity(item); }
 function mergeTask(a, b) {
@@ -573,7 +601,9 @@ function mergeTask(a, b) {
     done: newer("doneAt", "done"), doneAt: Math.max(a.doneAt || 0, b.doneAt || 0),
     assigneeId: newer("assignAt", "assigneeId"), assigneeName: newer("assignAt", "assigneeName"),
     assignAt: Math.max(a.assignAt || 0, b.assignAt || 0),
-    movedAt: Math.max(a.movedAt || 0, b.movedAt || 0)
+    movedAt: Math.max(a.movedAt || 0, b.movedAt || 0),
+    start: newer("timeAt", "start"), end: newer("timeAt", "end"),
+    timeAt: Math.max(a.timeAt || 0, b.timeAt || 0)
   });
 }
 function mergeTomb(a = {}, b = {}) {
@@ -924,6 +954,55 @@ function addTask(date, slot, text) {
   ui.justAdded = true;
   commit();
   ui.justAdded = false;
+}
+function suggestRange(list) {
+  const ends = (list || []).map((task) => minutesOf(task.end || task.start)).filter((n) => n != null);
+  if (!ends.length) return { start: "08:00", end: "09:00" };
+  const startMin = Math.max(...ends);
+  if (startMin >= 23 * 60) return { start: "23:00", end: "23:59" };
+  return { start: fromMinutes(startMin), end: fromMinutes(Math.min(startMin + 60, 23 * 60 + 59)) };
+}
+function addTimeBlock(date, slot, start, end, text) {
+  const person = currentPerson();
+  const assigneeId = assigneeForNew();
+  if (!person?.columns?.some((c) => c.id === slot) || !canEditSheet(assigneeId)) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+  const s = clock(start);
+  const e = clock(end);
+  if (!s) { toast("Hãy chọn giờ bắt đầu"); return; }
+  if (e && minutesOf(e) <= minutesOf(s)) { toast("Giờ kết thúc phải sau giờ bắt đầu"); return; }
+  const clean = String(text || "").replace(/\s+/g, " ").trim().slice(0, 120);
+  const now = Date.now();
+  const task = canonTask({
+    id: uid(), text: clean, textAt: now, done: false, doneAt: now,
+    assigneeId, assigneeName: memberName(assigneeId) || "Chưa rõ", assignAt: now, movedAt: now,
+    start: s, end: e, timeAt: now
+  });
+  slotObj(date, slot, true).items.push(task);
+  ui.flashId = task.id;
+  ui.selDate = date;
+  ui.selSlot = slot;
+  commit();
+}
+function setTaskTime(id, start, end) {
+  const found = findTask(id);
+  if (!found || !canTouch(found.task)) return;
+  const s = clock(start);
+  const e = clock(end);
+  if (!s) { toast("Hãy chọn giờ bắt đầu"); requestRender(); return; }
+  if (e && minutesOf(e) <= minutesOf(s)) { toast("Giờ kết thúc phải sau giờ bắt đầu"); requestRender(); return; }
+  if (s === found.task.start && e === (found.task.end || "")) return;
+  found.task.start = s;
+  found.task.end = e;
+  found.task.timeAt = Date.now();
+  commit();
+}
+function orderTasks(list) {
+  const timed = [];
+  const plain = [];
+  for (const task of list) (task.start ? timed : plain).push(task);
+  timed.sort((a, b) => a.start.localeCompare(b.start) || (a.end || "").localeCompare(b.end || ""));
+  return timed.concat(plain);
 }
 function toggleTask(id, done) {
   const found = findTask(id);
@@ -1308,11 +1387,20 @@ function taskOptions(task) {
   if (task && !list.some((m) => m.id === task.assigneeId)) list.push({ id: task.assigneeId, name: task.assigneeName || "Đã rời nhóm" });
   return list.map((m) => '<option value="' + esc(m.id) + '"' + (m.id === task.assigneeId ? " selected" : "") + ">" + esc(m.name) + "</option>").join("");
 }
+function timeRange(task) {
+  return task.start ? task.start + (task.end ? "–" + task.end : "") : "";
+}
 function renderTask(task, date, slot) {
   const edit = canTouch(task);
-  return '<article class="task' + (task.done ? " is-done" : "") + (edit ? "" : " is-locked") + (task.id === ui.flashId ? " flash" : "") + '" data-id="' + esc(task.id) + '">' +
+  const when = task.start
+    ? (edit
+      ? '<div class="when"><input type="time" data-act="time-edit" data-part="start" data-id="' + esc(task.id) + '" value="' + esc(task.start) + '" aria-label="Giờ bắt đầu"><span>–</span><input type="time" data-act="time-edit" data-part="end" data-id="' + esc(task.id) + '" value="' + esc(task.end || "") + '" aria-label="Giờ kết thúc"></div>'
+      : '<div class="when"><span>' + esc(timeRange(task)) + "</span></div>")
+    : "";
+  return '<article class="task' + (task.start ? " has-time" : "") + (task.done ? " is-done" : "") + (edit ? "" : " is-locked") + (task.id === ui.flashId ? " flash" : "") + '" data-id="' + esc(task.id) + '">' +
     (edit ? '<button type="button" class="grip" ' + (allowDrag() ? 'draggable="true" data-drag="task" ' : "") + 'data-id="' + esc(task.id) + '" data-date="' + esc(date) + '" data-slot="' + esc(slot) + '" aria-label="Kéo để chuyển việc" title="Kéo để chuyển">⋮⋮</button>' : "") +
     '<input class="check" type="checkbox" data-act="toggle" data-id="' + esc(task.id) + '"' + (task.done ? " checked" : "") + (edit ? "" : " disabled") + ' aria-label="Đánh dấu hoàn thành">' +
+    when +
     '<div class="task-text" data-act="text" data-id="' + esc(task.id) + '" contenteditable="' + (edit ? "true" : "false") + '" spellcheck="true">' + esc(task.text) + "</div>" +
     (edit ? '<button type="button" class="icon-btn move" data-act="open-move" data-id="' + esc(task.id) + '" aria-label="Chuyển sang buổi khác">↔</button>' +
       '<button type="button" class="icon-btn del danger" data-act="del-task" data-id="' + esc(task.id) + '" aria-label="Xoá việc">×</button>' : "") +
@@ -1408,15 +1496,25 @@ function renderDays() {
           (selected ? "Đang chọn" : "Chọn") + '</button><span class="num">' + st.done + "/" + st.total + "</span>" +
           (edit && person.columns.length > 1 ? '<button type="button" class="icon-btn danger" data-act="del-column" data-id="' + esc(col.id) + '" aria-label="Xoá cột ' + esc(col.name) + '">×</button>' : "") +
           "</div>" +
-          (list.length ? list.map((t) => renderTask(t, date, col.id)).join("") : '<p class="empty">' + (edit ? "Chưa có việc. Kéo thẻ vào đây hoặc ghi chú nhanh bên dưới." : "Chưa có việc.") + "</p>") +
+          (list.length ? orderTasks(list).map((t) => renderTask(t, date, col.id)).join("") : '<p class="empty">' + (edit ? "Chưa có việc. Thêm khung giờ hoặc ghi chú nhanh bên dưới." : "Chưa có việc.") + "</p>") +
+          (edit ? timeForm(date, col.id, list) : "") +
           (edit ? '<input class="quick" data-act="quick" data-focus="quick:' + date + ":" + col.id + '" data-date="' + date + '" data-slot="' + esc(col.id) + '" placeholder="+ ghi chú nhanh" enterkeyhint="done" aria-label="Ghi chú nhanh ' + esc(col.name) + '">' : "") +
           "</div>";
       }).join("") + "</section>";
   }).join("");
 }
+function timeForm(date, colId, list) {
+  const guess = suggestRange(list);
+  return '<form class="time-add" data-act="time-form" data-date="' + esc(date) + '" data-slot="' + esc(colId) + '">' +
+    '<input type="time" data-part="start" data-focus="tstart:' + esc(date) + ":" + esc(colId) + '" value="' + guess.start + '" aria-label="Giờ bắt đầu" required>' +
+    "<span>–</span>" +
+    '<input type="time" data-part="end" data-focus="tend:' + esc(date) + ":" + esc(colId) + '" value="' + guess.end + '" aria-label="Giờ kết thúc">' +
+    '<input class="text-input" data-part="text" data-act="time-text" data-focus="ttext:' + esc(date) + ":" + esc(colId) + '" maxlength="120" placeholder="Việc trong khung giờ" aria-label="Việc trong khung giờ">' +
+    '<button class="btn primary small" type="submit">Thêm khung</button></form>';
+}
 function miniList(tasks) {
   if (!tasks.length) return "—";
-  return tasks.map((t) => '<div class="mini' + (t.done ? " is-done" : "") + '">' + (t.done ? "✓ " : "") + esc(t.text) + "</div>").join("");
+  return orderTasks(tasks).map((t) => '<div class="mini' + (t.done ? " is-done" : "") + '">' + (t.done ? "✓ " : "") + (timeRange(t) ? "<strong>" + esc(timeRange(t)) + "</strong> " : "") + esc(t.text || "Khung giờ") + "</div>").join("");
 }
 function renderSheet(person) {
   const ym = ui.date.slice(0, 7);
@@ -1538,7 +1636,7 @@ function restoreFocus(saved) {
 }
 function isEditingText() {
   const el = document.activeElement;
-  return !!(el && (el.isContentEditable || el.dataset?.act === "group-name" || el.dataset?.act === "rename-sheet" || el.dataset?.act === "rename-col" || el.dataset?.act === "blurb"));
+  return !!(el && (el.isContentEditable || el.type === "time" || el.dataset?.act === "group-name" || el.dataset?.act === "rename-sheet" || el.dataset?.act === "rename-col" || el.dataset?.act === "blurb" || el.dataset?.act === "time-text"));
 }
 function requestRender() {
   if (dragging || isEditingText()) { renderPending = true; return; }
@@ -1726,11 +1824,14 @@ function onSubmit(e) {
   if (act === "pick-form") submitIdentity(new FormData(e.target).get("name"));
   if (act === "preset-form") addPreset(e.target.querySelector("input").value);
   if (act === "column-form") addColumn(e.target.querySelector("input").value);
+  if (act === "time-form") {
+    addTimeBlock(e.target.dataset.date, e.target.dataset.slot, e.target.querySelector("[data-part=start]").value, e.target.querySelector("[data-part=end]").value, e.target.querySelector("[data-part=text]").value);
+  }
 }
 function onClick(e) {
   const actEl = e.target.closest("[data-act]");
   const act = actEl?.dataset.act;
-  if (act === "toggle" || act === "text" || act === "assign" || act === "quick" || act === "group-name" || act === "add-query" || act === "rename-sheet" || act === "rename-col" || act === "blurb" || act === "new-preset" || act === "new-column" || act === "add-role" || act === "role" || act === "pick-date" || act === "stats-month" || act === "sheet-month") return;
+  if (act === "toggle" || act === "text" || act === "assign" || act === "quick" || act === "group-name" || act === "add-query" || act === "rename-sheet" || act === "rename-col" || act === "blurb" || act === "new-preset" || act === "new-column" || act === "time-text" || act === "time-edit" || act === "add-role" || act === "role" || act === "pick-date" || act === "stats-month" || act === "sheet-month") return;
   if (act === "theme") { setTheme(actEl.dataset.theme); return; }
   if (act === "resume") { const saved = loadSession(); if (saved) openRoom(saved); return; }
   if (act === "retry") { if (room.id && room.key) openRoom(room); return; }
@@ -1840,6 +1941,13 @@ function onChange(e) {
   }
   if (act === "rename-sheet") renameSheet(el.dataset.id, el.value);
   if (act === "rename-col") renameColumn(el.dataset.id, el.value);
+  if (act === "time-edit") {
+    const found = findTask(el.dataset.id);
+    if (!found) return;
+    const start = el.dataset.part === "start" ? el.value : found.task.start;
+    const end = el.dataset.part === "end" ? el.value : found.task.end;
+    setTaskTime(el.dataset.id, start, end);
+  }
   if (act === "blurb") setBlurb(el.value);
   if (act === "role") setRole(el.dataset.id, el.value);
   if (act === "add-role") ui.addRole = el.value;
@@ -1878,6 +1986,7 @@ function onKey(e) {
   if (el.dataset?.act === "add-query" && e.key === "Enter") { e.preventDefault(); submitAddPerson(); }
   if (el.dataset?.act === "new-preset" && e.key === "Enter") { e.preventDefault(); addPreset(el.value); }
   if (el.dataset?.act === "new-column" && e.key === "Enter") { e.preventDefault(); addColumn(el.value); }
+  if (el.dataset?.act === "time-text" && e.key === "Enter") { e.preventDefault(); el.form?.requestSubmit(); }
 }
 function onDragStart(e) {
   const el = e.target.closest("[data-drag]");
