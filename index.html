@@ -1,0 +1,1983 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta id="themeColor" name="theme-color" content="#075c38">
+<script>
+try {
+  var savedTheme = localStorage.getItem("timeline-nhom-theme");
+  var themeNow = savedTheme === "light" || savedTheme === "dark"
+    ? savedTheme
+    : (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.dataset.theme = themeNow;
+  document.getElementById("themeColor").content = themeNow === "dark" ? "#053d26" : "#075c38";
+} catch (e) {}
+</script>
+<title>Timeline nhóm</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314804a'/%3E%3Cpath d='M8 16.5 13 21.5 24 10.5' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f3f6f0;
+    --card: #ffffff;
+    --ink: #143026;
+    --muted: #5d7268;
+    --line: #e1ebe5;
+    --green: #14804a;
+    --green-d: #0c5c34;
+    --green-s: #e7f6ee;
+    --gold: #d89a08;
+    --gold-s: #fff8e8;
+    --blue: #2f6fed;
+    --blue-s: #eef3ff;
+    --danger: #c24141;
+    --ring: rgba(20, 128, 74, .18);
+    --shadow: 0 12px 32px rgba(18, 70, 42, .08);
+    --header: linear-gradient(115deg, #075c38 0%, #14924c 46%, #8ee0b0 100%);
+    --radius: 18px;
+  }
+  html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #101714;
+      --card: #1b2621;
+      --ink: #e8f4ee;
+      --muted: #a9bfb4;
+      --line: #2d4037;
+      --green: #3dce7a;
+      --green-d: #b6f3cf;
+      --green-s: #163226;
+      --gold: #f0c14d;
+      --gold-s: #2a2414;
+      --blue: #8cb0ff;
+      --blue-s: #172033;
+      --danger: #ff8d8d;
+      --ring: rgba(61, 206, 122, .28);
+      --shadow: 0 12px 32px rgba(0, 0, 0, .28);
+      --header: linear-gradient(115deg, #053d26 0%, #0e7a3e 52%, #146b42 100%);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    font-family: "Be Vietnam Pro", "Segoe UI", sans-serif;
+    background:
+      radial-gradient(900px 420px at 0% -12%, rgba(20, 128, 74, .16), transparent 58%),
+      radial-gradient(720px 380px at 100% -8%, rgba(215, 244, 106, .28), transparent 52%),
+      var(--bg);
+    color: var(--ink);
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+  .top { background: var(--header); color: white; border-radius: 0 0 28px 28px; }
+  .top-inner, .wrap { width: min(1040px, calc(100% - 28px)); margin: 0 auto; }
+  .top-inner { padding: 20px 0 16px; display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+  .brand { display: flex; gap: 12px; align-items: center; min-width: 220px; }
+  .logo {
+    width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
+    background: rgba(255,255,255,.18); flex: none;
+  }
+  .eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .85; font-weight: 600; }
+  .group-name, .group-title {
+    margin: 0; font-size: 26px; font-weight: 700; line-height: 1.2; background: transparent; border: 0;
+    color: white; padding: 0; width: min(420px, 70vw);
+  }
+  .group-name { border-bottom: 1px solid transparent; }
+  .group-name:focus { outline: none; border-bottom-color: rgba(255,255,255,.7); }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+  .badge, .sync, .btn, .chip, .tab, .person {
+    border-radius: 999px;
+  }
+  .badge { background: rgba(255,255,255,.18); padding: 6px 10px; font-size: 13px; font-weight: 600; }
+  .badge.owner { background: #f6d778; color: #3d2d04; }
+  .badge.admin { background: white; color: #0c5c34; }
+  .badge.member { background: rgba(255,255,255,.18); }
+  .badge.viewer { background: rgba(0,0,0,.18); }
+  .sync { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; background: rgba(0,0,0,.16); font-size: 13px; border: 0; color: white; }
+  .sync i { width: 8px; height: 8px; border-radius: 50%; background: #b7f7cf; display: block; }
+  .sync.saving i { background: #ffe08a; }
+  .sync.error i { background: #ffb4b4; }
+  .who { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .btn {
+    border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 8px 14px; font-weight: 600;
+  }
+  .btn.ghost { background: rgba(255,255,255,.16); color: white; border-color: transparent; }
+  .btn.primary { background: #14804a; color: white; border-color: transparent; }
+  .btn.danger { background: transparent; color: var(--danger); }
+  .btn.small, .icon-btn { padding: 6px 10px; font-size: 13px; }
+  .wrap { padding: 16px 0 48px; }
+  .panel, .day, .sheet-card, .card, .modal {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+  }
+  .panel { padding: 12px 14px; margin-bottom: 12px; }
+  .hint, .fine, .context { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
+  .preset-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .chip-wrap { display: inline-flex; align-items: center; gap: 2px; }
+  .chip {
+    border: 1px solid var(--line); background: var(--bg); padding: 8px 12px; font-weight: 600; cursor: grab; white-space: nowrap;
+  }
+  .chip:active { cursor: grabbing; }
+  .nav-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .seg { display: inline-flex; padding: 3px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; }
+  .seg button { border: 0; background: transparent; border-radius: 999px; padding: 7px 12px; font-weight: 600; color: var(--muted); }
+  .seg button.is-on { background: #14804a; color: white; }
+  .home-top { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+  .theme-seg { background: var(--card); }
+  .top .theme-seg { background: rgba(255,255,255,.16); border-color: transparent; }
+  .top .theme-seg button { color: white; }
+  .top .theme-seg button.is-on { background: white; color: #0c5c34; }
+  .date-input, .text-input, .select, .quick {
+    border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 8px 10px;
+  }
+  .tabbar {
+    display: flex; align-items: center; gap: 6px; position: sticky; top: 0; z-index: 12;
+    padding: 4px 0 10px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px);
+  }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; flex: 1; min-width: 0; padding: 0; position: static; background: transparent; }
+  .tab {
+    border: 1px solid transparent; background: transparent; padding: 7px 10px; display: inline-flex; align-items: center; gap: 8px;
+    font-weight: 600; color: var(--muted); white-space: nowrap;
+  }
+  .tab.is-on { background: var(--card); color: var(--ink); border-color: var(--line); box-shadow: var(--shadow); }
+  .tab-add { color: var(--green-d); background: var(--green-s); flex: none; }
+  .tab-label { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
+  .avatar {
+    width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center;
+    color: white; font-size: 13px; font-weight: 700; flex: none; position: relative;
+  }
+  .avatar.lg { width: 36px; height: 36px; font-size: 16px; }
+  .avatar.is-me { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--green); }
+  .day { padding: 14px; margin-bottom: 12px; border-width: 1px; }
+  .day.is-today { border: 2px solid var(--green); box-shadow: 0 0 0 4px var(--ring); }
+  .day-head, .slot-head, .section-head { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .day-head h2, .section-head h2, .section-head h3 { margin: 0; font-size: 18px; }
+  .today-chip { background: #14804a; color: white; border-radius: 999px; font-size: 12px; padding: 3px 8px; margin-left: 8px; font-weight: 700; }
+  .score { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .meter { display: block; height: 6px; border-radius: 99px; background: var(--line); margin-top: 4px; overflow: hidden; min-width: 72px; }
+  .meter > span { display: block; height: 100%; background: var(--green); }
+  .slot { border-radius: 16px; padding: 10px; margin-top: 10px; border: 2px solid var(--accent, var(--gold)); background: var(--accent-soft, var(--gold-s)); }
+  .slot:nth-of-type(even) { background: color-mix(in srgb, var(--accent-soft, var(--gold-s)) 58%, var(--card)); }
+  .slot.is-selected { box-shadow: inset 0 0 0 2px var(--accent, var(--green)); }
+  .slot-head { width: 100%; border: 0; background: transparent; padding: 2px; font-weight: 700; }
+  .picked { font-size: 11px; background: var(--card); color: var(--green-d); border-radius: 999px; padding: 2px 8px; }
+  .task {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) 36px 36px;
+    grid-template-areas: "check text move del";
+    gap: 6px; align-items: center; background: var(--card); border-radius: 12px; padding: 8px; margin-top: 8px;
+  }
+  .can-drag .task { grid-template-columns: 28px 28px minmax(0, 1fr) 36px 36px; grid-template-areas: "grip check text move del"; }
+  .task.is-locked, .can-drag .task.is-locked { grid-template-columns: 28px minmax(0, 1fr); grid-template-areas: "check text"; }
+  .grip { display: none; grid-area: grip; border: 0; background: transparent; color: var(--muted); cursor: grab; padding: 0; letter-spacing: -1px; }
+  .can-drag .grip { display: block; }
+  .check { grid-area: check; width: 18px; height: 18px; accent-color: var(--green); }
+  .task-text { grid-area: text; min-height: 24px; padding: 2px 4px; border-radius: 8px; word-break: break-word; }
+  .task-text:focus { background: var(--bg); outline: none; }
+  .task-text:empty:before { content: "Việc chưa có tên"; color: var(--muted); }
+  .task.is-done .task-text { text-decoration: line-through; color: var(--muted); }
+  .assign { grid-area: assign; width: 100%; }
+  .move { grid-area: move; }
+  .del { grid-area: del; }
+  .icon-btn { width: 36px; height: 36px; border-radius: 10px; border: 0; background: transparent; color: var(--muted); }
+  .icon-btn:hover { background: var(--bg); color: var(--ink); }
+  .icon-btn.danger:hover { color: var(--danger); }
+  .quick { width: 100%; margin-top: 8px; background: var(--card); }
+  .empty { margin: 8px 2px; color: var(--muted); font-size: 14px; }
+  .banner { background: var(--gold-s); border: 1px solid var(--gold); color: var(--ink); padding: 8px 12px; border-radius: 12px; margin-bottom: 10px; }
+  .sheet-card, .stats-block { padding: 12px; margin-top: 14px; }
+  .table-wrap { overflow-x: auto; }
+  table.sheet { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .sheet th, .sheet td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  .sheet th { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .sheet tr.total td { font-weight: 700; background: var(--green-s); }
+  .sheet tr.is-today td { background: var(--green-s); }
+  .sheet .sticky { position: sticky; left: 0; background: var(--card); }
+  .sheet tr.total .sticky, .sheet tr.is-today .sticky { background: var(--green-s); }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mini { font-size: 13px; line-height: 1.35; }
+  .mini.is-done { text-decoration: line-through; color: var(--muted); }
+  .good { color: var(--green-d); }
+  .add-box { margin: 0 0 12px; padding: 12px; }
+  .people-board { display: grid; gap: 12px; }
+  .person-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 14px; }
+  .person-open { width: 100%; border: 0; background: transparent; display: flex; align-items: center; gap: 10px; text-align: left; padding: 0; font-weight: 700; }
+  .person-open .grow { flex: 1; min-width: 0; }
+  .mini-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .mini-slot { border-radius: 14px; padding: 8px 10px; }
+  .mini-slot { border: 2px solid var(--accent, var(--gold)); background: var(--accent-soft, var(--gold-s)); }
+  .mini-slot:nth-child(even) { background: color-mix(in srgb, var(--accent-soft, var(--gold-s)) 50%, var(--card)); }
+  .mini-slot h3 { margin: 0 0 4px; font-size: 13px; display: flex; justify-content: space-between; }
+  .sheet-name { max-width: 280px; font-weight: 700; }
+  tr.person-row { cursor: pointer; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row > .text-input, .row > .select { flex: 1; min-width: 140px; }
+  .suggest { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .modal-back { position: fixed; inset: 0; background: rgba(8, 24, 16, .45); display: grid; place-items: center; padding: 16px; z-index: 30; }
+  .modal { width: min(480px, 100%); padding: 16px; max-height: min(86vh, 720px); overflow: auto; }
+  .modal h3 { margin: 0 0 8px; }
+  .member-row { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .welcome { width: min(920px, calc(100% - 28px)); margin: 0 auto; padding: 28px 0 40px; }
+  .hero h1 { margin: 8px 0; font-size: 36px; }
+  .hero p { margin: 0; max-width: 46rem; color: var(--muted); }
+  .welcome-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
+  .card { padding: 16px; }
+  .card h2 { margin: 0 0 8px; font-size: 20px; }
+  .stack { display: grid; gap: 8px; }
+  label { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .gate { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+  .gate .card { width: min(520px, 100%); }
+  .people { display: grid; gap: 8px; margin: 12px 0; }
+  .person { display: flex; gap: 10px; align-items: center; text-align: left; border: 1px solid var(--line); background: var(--bg); padding: 8px 10px; width: 100%; }
+  .person small { display: block; color: var(--muted); font-weight: 500; }
+  .person.is-on { border-color: var(--green); background: var(--green-s); }
+  .home { width: min(980px, calc(100% - 28px)); margin: 0 auto; padding: 36px 0 64px; }
+  .hero-panel h1 { margin: 8px 0 10px; font-size: clamp(34px, 5vw, 54px); letter-spacing: -.035em; line-height: 1.08; max-width: 14ch; }
+  .hero-panel p { margin: 0; max-width: 40rem; color: var(--muted); font-size: 16px; }
+  .team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 22px 0; }
+  .team-card {
+    text-align: left; padding: 16px; min-height: 148px; border-radius: 22px; border: 1px solid var(--line);
+    background:
+      linear-gradient(160deg, var(--accent-soft, var(--green-s)), var(--card) 58%);
+    box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; align-items: flex-start;
+  }
+  .team-card strong { font-size: 20px; letter-spacing: -.02em; }
+  .team-card small { color: var(--muted); font-weight: 600; }
+  .team-mark { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; color: white; font-weight: 700; }
+  .identity {
+    display: flex; justify-content: space-between; gap: 14px; align-items: flex-end; flex-wrap: wrap;
+    padding: 14px; border-radius: 20px; margin-bottom: 12px;
+    background: var(--accent-soft, var(--green-s));
+    border: 1px solid color-mix(in srgb, var(--accent, var(--green)) 32%, transparent);
+  }
+  .identity > div:first-child { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+  .blurb { width: 100%; }
+  .identity h2 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+  .swatch { width: 28px; height: 28px; border-radius: 50%; border: 0; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+  .swatch.is-on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent, var(--green)); }
+  .col-name { border: 0; background: transparent; font-weight: 700; min-width: 0; width: 8rem; padding: 2px 4px; border-radius: 8px; }
+  .col-name:focus { background: var(--card); outline: none; }
+  .blurb { width: min(420px, 100%); background: transparent; border: 0; border-bottom: 1px solid transparent; padding: 4px 0; }
+  .blurb:focus { outline: none; border-bottom-color: var(--accent, var(--green)); }
+  .person-card { border-top: 3px solid var(--accent, var(--green)); background: linear-gradient(180deg, var(--accent-soft, var(--green-s)), var(--card) 72px); }
+  .sheet-wrap { --accent: var(--green); --accent-soft: var(--green-s); --accent-ink: var(--green-d); }
+  #toast {
+    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%) translateY(12px);
+    background: #123028; color: white; padding: 10px 16px; border-radius: 999px; opacity: 0;
+    pointer-events: none; transition: .2s ease; z-index: 60; max-width: calc(100% - 24px);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  @media (max-width: 720px) {
+    .welcome-grid { grid-template-columns: 1fr; }
+    .hero h1 { font-size: 30px; }
+    .group-name, .group-title { font-size: 22px; }
+    .preset-row { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  }
+  @media (max-width: 640px) {
+    .mini-slots { grid-template-columns: 1fr; }
+    .task, .can-drag .task {
+      grid-template-columns: 28px minmax(0, 1fr) 36px 36px;
+      grid-template-areas: "check text move del";
+    }
+    .task.is-locked, .can-drag .task.is-locked {
+      grid-template-columns: 28px minmax(0, 1fr);
+      grid-template-areas: "check text";
+    }
+    .grip, .can-drag .grip { display: none; }
+    .score { font-size: 13px; }
+    .day-head h2 { font-size: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="toast" role="status"></div>
+<script>
+const API = "https://jsonstorage.com";
+const SESSION_KEY = "timeline-nhom-session";
+const TEAMS_KEY = "timeline-nhom-teams";
+const PRESET_TEXTS = ["Họp nhóm", "Gửi báo cáo", "Check mail", "Gặp khách hàng", "Review", "Chốt đơn", "Đăng bài", "Kiểm hàng"];
+const STARTER_TEXTS = ["Họp nhóm", "Gửi báo cáo", "Việc gấp", "Ghi chú"];
+const COLORS = ["#14804a", "#0f766e", "#1d4ed8", "#b45309", "#7c3aed", "#be123c", "#0369a1", "#4d7c0f"];
+const SWATCHES = [
+  { id: "leaf", name: "Lá", solid: "#0f6b3c", line: "#14804a", soft: "#e5f6ec", ink: "#0c5c34", softDark: "#163226", inkDark: "#b6f3cf" },
+  { id: "gold", name: "Nắng", solid: "#8a5a00", line: "#c4880a", soft: "#fff6df", ink: "#6b4500", softDark: "#2c2414", inkDark: "#ffe3a3" },
+  { id: "sea", name: "Biển", solid: "#1d4ed8", line: "#2f6fed", soft: "#eaf1ff", ink: "#163e86", softDark: "#172033", inkDark: "#c5d6ff" },
+  { id: "coral", name: "San hô", solid: "#a33b34", line: "#d4534a", soft: "#ffefed", ink: "#8a2a24", softDark: "#2c1816", inkDark: "#ffc7c2" },
+  { id: "plum", name: "Mận", solid: "#6d3a8c", line: "#8b4db8", soft: "#f7effb", ink: "#5a2d78", softDark: "#24182c", inkDark: "#e4c8f5" },
+  { id: "teal", name: "Ngọc", solid: "#0c6e67", line: "#0f8f86", soft: "#e5f7f5", ink: "#0d4f4a", softDark: "#122826", inkDark: "#b6f3ee" }
+];
+const ROLE_NAME = { owner: "Chủ nhóm", admin: "Quản trị", member: "Thành viên", viewer: "Chỉ xem", guest: "Chưa có tab" };
+const SYNC_NAME = { synced: "Đã đồng bộ", saved: "Đã lưu", saving: "Đang lưu…", error: "Đã lưu · chưa đồng bộ" };
+
+const ui = {
+  tab: "all", view: "day", date: today(), selDate: today(), selSlot: "morning",
+  panel: null, addQuery: "", addRole: "member", statsMonth: today().slice(0, 7),
+  confirmId: null, addingPreset: false, flashId: null, move: null, error: "", sync: "saved", scrollToday: false
+};
+
+let room = { id: null, key: null };
+let data = null;
+let meId = null;
+let screen = "welcome";
+let dirty = false;
+let flushing = false;
+let flushAgain = false;
+let flushTimer = null;
+let pollTimer = null;
+let polling = false;
+let dragging = false;
+let suppressClick = false;
+let renderPending = false;
+let editSeq = 0;
+let toastTimer = null;
+if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) document.documentElement.classList.add("can-drag");
+function allowDrag() { return document.documentElement.classList.contains("can-drag"); }
+
+function uid() {
+  return (crypto.randomUUID && crypto.randomUUID()) || ("id-" + Math.random().toString(36).slice(2) + Date.now().toString(36));
+}
+function esc(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function isoDate(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function today() { return isoDate(new Date()); }
+function parseDate(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+function addDays(iso, n) {
+  const d = parseDate(iso);
+  d.setDate(d.getDate() + n);
+  return isoDate(d);
+}
+function weekDates(iso) {
+  const d = parseDate(iso);
+  const day = d.getDay();
+  const monday = new Date(d);
+  monday.setDate(d.getDate() + (day === 0 ? -6 : 1 - day));
+  return Array.from({ length: 7 }, (_, i) => isoDate(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i)));
+}
+function monthDates(ym) {
+  const [y, m] = ym.split("-").map(Number);
+  const n = new Date(y, m, 0).getDate();
+  const out = [];
+  for (let d = 1; d <= n; d++) out.push(isoDate(new Date(y, m - 1, d)));
+  return out;
+}
+function formatFull(iso) {
+  const s = new Intl.DateTimeFormat("vi-VN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(parseDate(iso));
+  return s.charAt(0).toLocaleUpperCase("vi-VN") + s.slice(1);
+}
+function formatShort(iso) {
+  const d = parseDate(iso);
+  const wd = new Intl.DateTimeFormat("vi-VN", { weekday: "short" }).format(d);
+  const dm = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit" }).format(d);
+  return wd + " " + dm;
+}
+function formatMonth(ym) {
+  const [y, m] = ym.split("-").map(Number);
+  const s = new Intl.DateTimeFormat("vi-VN", { month: "long", year: "numeric" }).format(new Date(y, m - 1, 1));
+  return s.charAt(0).toLocaleUpperCase("vi-VN") + s.slice(1);
+}
+function fold(s) {
+  return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "d").toLowerCase().trim();
+}
+function cleanName(s) { return String(s || "").replace(/\s+/g, " ").trim().slice(0, 40); }
+function initial(name) {
+  const ch = Array.from(String(name || "?").trim())[0] || "?";
+  return ch.toLocaleUpperCase("vi-VN");
+}
+function colorOf(id) {
+  let h = 0;
+  for (const c of String(id)) h = (h * 33 + c.charCodeAt(0)) >>> 0;
+  return COLORS[h % COLORS.length];
+}
+function cacheKey() { return "timeline-nhom-cache:" + room.id; }
+function loadSession() {
+  try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; }
+}
+function saveSession() {
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ id: room.id, key: room.key, memberId: meId })); } catch { /* ignore */ }
+}
+function loadCache() {
+  try { return JSON.parse(localStorage.getItem(cacheKey()) || "null"); } catch { return null; }
+}
+function saveCache() {
+  try { localStorage.setItem(cacheKey(), JSON.stringify(data)); } catch { /* ignore */ }
+}
+function parseHash(raw) {
+  const text = String(raw || "").trim();
+  const hash = text.includes("#") ? text.split("#").pop() : text;
+  const q = new URLSearchParams(hash);
+  const id = q.get("id");
+  const key = q.get("k");
+  return id && key ? { id, key } : null;
+}
+function setHash() {
+  const next = "#id=" + encodeURIComponent(room.id) + "&k=" + encodeURIComponent(room.key);
+  if (location.hash !== next) history.replaceState(null, "", next);
+}
+function shareUrl() {
+  return location.href.split("#")[0] + "#id=" + encodeURIComponent(room.id) + "&k=" + encodeURIComponent(room.key);
+}
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+function setSync(mode) {
+  ui.sync = mode;
+  const el = document.getElementById("syncState");
+  if (!el) return;
+  el.className = "sync " + mode;
+  const label = el.querySelector(".sync-label");
+  if (label) label.textContent = SYNC_NAME[mode];
+  const when = data?.updatedAt ? new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(data.updatedAt)) : "";
+  el.title = when ? "Lần sửa gần nhất " + when : "";
+}
+
+function me() { return data?.members?.find((m) => m.id === meId) || null; }
+function canEdit() { return ["owner", "admin", "member"].includes(me()?.role); }
+function canManage() { return ["owner", "admin"].includes(me()?.role); }
+function canEditSheet(personId) {
+  const role = me()?.role;
+  if (!role || role === "viewer" || !personId) return false;
+  if (role === "owner" || role === "admin") return true;
+  return personId === meId;
+}
+function canTouch(task) { return canEditSheet(task?.assigneeId); }
+function memberName(id) { return data.members.find((m) => m.id === id)?.name || ""; }
+function swatchById(id) { return SWATCHES.find((s) => s.id === id) || SWATCHES[0]; }
+function colorFor(m) {
+  if (SWATCHES.some((s) => s.id === m.color)) return m.color;
+  let n = 0;
+  for (const ch of String(m?.id || "")) n += ch.charCodeAt(0);
+  return SWATCHES[n % SWATCHES.length].id;
+}
+function isDarkTheme() { return document.documentElement.dataset.theme === "dark"; }
+function applyTheme(theme) {
+  const next = theme === "dark" ? "dark" : "light";
+  document.documentElement.dataset.theme = next;
+  const meta = document.getElementById("themeColor");
+  if (meta) meta.content = next === "dark" ? "#053d26" : "#075c38";
+}
+function setTheme(theme) {
+  const next = theme === "dark" ? "dark" : "light";
+  try { localStorage.setItem("timeline-nhom-theme", next); } catch { /* ignore */ }
+  applyTheme(next);
+  requestRender();
+}
+function themeSwitch() {
+  const dark = isDarkTheme();
+  return '<div class="seg theme-seg" role="group" aria-label="Giao diện">' +
+    '<button type="button" data-act="theme" data-theme="light" aria-pressed="' + (!dark) + '" class="' + (!dark ? "is-on" : "") + '">Sáng</button>' +
+    '<button type="button" data-act="theme" data-theme="dark" aria-pressed="' + dark + '" class="' + (dark ? "is-on" : "") + '">Tối</button></div>';
+}
+function styleOf(colorId) {
+  const s = swatchById(colorId);
+  const dark = isDarkTheme();
+  return "--accent:" + s.line + ";--accent-soft:" + (dark ? s.softDark : s.soft) + ";--accent-ink:" + (dark ? s.inkDark : s.ink);
+}
+function defaultColumns(stamp = 0) {
+  return [
+    { id: "morning", name: "Sáng", updatedAt: stamp },
+    { id: "afternoon", name: "Chiều", updatedAt: stamp }
+  ];
+}
+function starterPresets(now) {
+  return STARTER_TEXTS.map((text) => ({ id: uid(), text, updatedAt: now }));
+}
+function canonColumns(list, stamp) {
+  const out = [];
+  const seen = new Set();
+  for (const col of Array.isArray(list) ? list : []) {
+    const id = String(col?.id || "");
+    const name = cleanName(col?.name || "").slice(0, 24);
+    if (!/^[\w-]{1,40}$/.test(id) || !name || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ id, name, updatedAt: col.updatedAt || 0 });
+    if (out.length === 4) break;
+  }
+  return out.length ? out : defaultColumns(stamp);
+}
+function canonPresets(list) {
+  if (!Array.isArray(list)) return [];
+  return list.filter((p) => p?.id && p.text && /^[\w-]{1,40}$/.test(String(p.id)))
+    .slice(0, 16)
+    .map((p) => ({ id: String(p.id), text: String(p.text).replace(/\s+/g, " ").trim().slice(0, 40), updatedAt: p.updatedAt || 0 }));
+}
+function packCols(day, tomb) {
+  const raw = { ...(day?.cols || {}) };
+  if (day?.morning) raw.morning = day.morning;
+  if (day?.afternoon) raw.afternoon = day.afternoon;
+  const cols = {};
+  for (const [slot, box] of Object.entries(raw)) {
+    if (!/^[\w-]{1,40}$/.test(slot)) continue;
+    const map = new Map();
+    for (const t of box?.items || []) {
+      if (!t?.id) continue;
+      map.set(t.id, map.has(t.id) ? mergeTask(map.get(t.id), t) : canonTask(t));
+    }
+    cols[slot] = {
+      updatedAt: box?.updatedAt || 0,
+      items: [...map.values()].filter((t) => !tomb || !buried(t, tomb))
+    };
+  }
+  return cols;
+}
+function dayFromCols(cols) {
+  const day = { cols };
+  if (cols.morning) day.morning = cols.morning;
+  if (cols.afternoon) day.afternoon = cols.afternoon;
+  return day;
+}
+function ensureDay(date) {
+  if (!data.days[date]) data.days[date] = {};
+  const day = data.days[date];
+  if (!day.cols) day.cols = {};
+  if (day.morning && !day.cols.morning) day.cols.morning = day.morning;
+  if (day.afternoon && !day.cols.afternoon) day.cols.afternoon = day.afternoon;
+  return day;
+}
+
+function canonTask(t) {
+  return {
+    id: t.id, text: t.text || "", textAt: t.textAt || 0, done: !!t.done, doneAt: t.doneAt || 0,
+    assigneeId: t.assigneeId || "", assigneeName: t.assigneeName || "", assignAt: t.assignAt || 0, movedAt: t.movedAt || 0
+  };
+}
+function activity(t) {
+  return Math.max(t.updatedAt || 0, t.textAt || 0, t.doneAt || 0, t.assignAt || 0, t.movedAt || 0, 1);
+}
+function buried(item, tomb) { return (tomb[item.id] || 0) >= activity(item); }
+function mergeTask(a, b) {
+  if (!a) return canonTask(b);
+  if (!b) return canonTask(a);
+  const newer = (stamp, field) => (a[stamp] || 0) >= (b[stamp] || 0) ? a[field] : b[field];
+  return canonTask({
+    id: a.id,
+    text: newer("textAt", "text"), textAt: Math.max(a.textAt || 0, b.textAt || 0),
+    done: newer("doneAt", "done"), doneAt: Math.max(a.doneAt || 0, b.doneAt || 0),
+    assigneeId: newer("assignAt", "assigneeId"), assigneeName: newer("assignAt", "assigneeName"),
+    assignAt: Math.max(a.assignAt || 0, b.assignAt || 0),
+    movedAt: Math.max(a.movedAt || 0, b.movedAt || 0)
+  });
+}
+function mergeTomb(a = {}, b = {}) {
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) out[k] = Math.max(out[k] || 0, v || 0);
+  const cutoff = Date.now() - 60 * 24 * 3600 * 1000;
+  for (const [k, v] of Object.entries(out)) if (v < cutoff) delete out[k];
+  return out;
+}
+function mergeRecords(a = [], b = [], tomb = {}) {
+  const map = new Map();
+  for (const item of [...a, ...b]) {
+    if (!item?.id) continue;
+    const prev = map.get(item.id);
+    if (!prev || (item.updatedAt || 0) >= (prev.updatedAt || 0)) map.set(item.id, { ...item });
+  }
+  const out = [];
+  const seen = new Set();
+  for (const item of [...a, ...b]) {
+    if (!item?.id || seen.has(item.id) || !map.has(item.id)) continue;
+    seen.add(item.id);
+    const merged = map.get(item.id);
+    if (!buried(merged, tomb)) out.push(merged);
+  }
+  return out;
+}
+function mergeSlot(a, b, tomb) {
+  const itemsA = a?.items || [];
+  const itemsB = b?.items || [];
+  const map = new Map();
+  for (const t of [...itemsA, ...itemsB]) {
+    if (!t?.id) continue;
+    map.set(t.id, map.has(t.id) ? mergeTask(map.get(t.id), t) : canonTask(t));
+  }
+  for (const [id, t] of map) if (buried(t, tomb)) map.delete(id);
+  const newerList = (a?.updatedAt || 0) >= (b?.updatedAt || 0) ? itemsA : itemsB;
+  const olderList = newerList === itemsA ? itemsB : itemsA;
+  const items = [];
+  const seen = new Set();
+  for (const list of [newerList, olderList]) {
+    for (const t of list) {
+      if (t?.id && map.has(t.id) && !seen.has(t.id)) {
+        seen.add(t.id);
+        items.push(map.get(t.id));
+      }
+    }
+  }
+  return { updatedAt: Math.max(a?.updatedAt || 0, b?.updatedAt || 0), items };
+}
+function sortMembers(list) {
+  const rank = { owner: 0, admin: 1, member: 2, viewer: 3 };
+  return list.slice().sort((a, b) => (rank[a.role] ?? 9) - (rank[b.role] ?? 9) || a.name.localeCompare(b.name, "vi"));
+}
+function dedupeTasks(days) {
+  const best = new Map();
+  for (const [date, day] of Object.entries(days)) {
+    for (const [slot, box] of Object.entries(day.cols || {})) {
+      (box.items || []).forEach((task, index) => {
+        const score = task.movedAt || 0;
+        const slotAt = box.updatedAt || 0;
+        const prev = best.get(task.id);
+        const better = !prev || score > prev.score || (score === prev.score && slotAt > prev.slotAt) || (score === prev.score && slotAt === prev.slotAt && index < prev.index && date === prev.date && slot === prev.slot);
+        if (better) best.set(task.id, { date, slot, score, slotAt, index });
+      });
+    }
+  }
+  for (const [date, day] of Object.entries(days)) {
+    for (const [slot, box] of Object.entries(day.cols || {})) {
+      box.items = (box.items || []).filter((task, index) => {
+        const b = best.get(task.id);
+        return b && b.date === date && b.slot === slot && b.index === index;
+      });
+      if (slot === "morning" || slot === "afternoon") day[slot] = box;
+    }
+  }
+}
+function normalize(state) {
+  state.v = 1;
+  state.tomb = state.tomb || {};
+  state.groupName = (state.groupName || "Nhóm công việc").slice(0, 60);
+  state.members = sortMembers((state.members || []).filter((m) => m?.id && m.name).map((m) => ({
+    id: m.id,
+    name: cleanName(m.name) || m.name,
+    role: ["owner", "admin", "member", "viewer"].includes(m.role) ? m.role : "member",
+    updatedAt: m.updatedAt || 0,
+    color: colorFor(m),
+    columns: canonColumns(m.columns, m.updatedAt || 0),
+    presets: canonPresets(m.presets),
+    blurb: String(m.blurb || "").replace(/\s+/g, " ").trim().slice(0, 80)
+  })).filter((m) => !buried(m, state.tomb)));
+  const ids = new Set(state.members.map((m) => m.id));
+  state.waiting = (state.waiting || []).filter((w) => w?.id && w.name && !ids.has(w.id) && !buried(w, state.tomb))
+    .map((w) => ({ id: w.id, name: cleanName(w.name) || w.name, updatedAt: w.updatedAt || 0 }))
+    .sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  state.presets = (state.presets || []).filter((p) => p?.id && p.text && !buried(p, state.tomb))
+    .map((p) => ({ id: p.id, text: String(p.text).slice(0, 40), updatedAt: p.updatedAt || 0 }));
+  const days = {};
+  for (const [date, day] of Object.entries(state.days || {})) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    days[date] = dayFromCols(packCols(day, state.tomb));
+  }
+  state.days = days;
+  dedupeTasks(state.days);
+  for (const [date, day] of Object.entries(state.days)) {
+    if (!Object.values(day.cols || {}).some((box) => box.items.length)) delete state.days[date];
+  }
+  return state;
+}
+function mergeState(a = {}, b = {}) {
+  const tomb = mergeTomb(a.tomb, b.tomb);
+  const days = {};
+  for (const date of new Set([...Object.keys(a.days || {}), ...Object.keys(b.days || {})])) {
+    const left = packCols(a.days?.[date]);
+    const right = packCols(b.days?.[date]);
+    const cols = {};
+    for (const key of new Set([...Object.keys(left), ...Object.keys(right)])) cols[key] = mergeSlot(left[key], right[key], tomb);
+    days[date] = dayFromCols(cols);
+  }
+  const groupFromA = (a.groupUpdatedAt || 0) >= (b.groupUpdatedAt || 0);
+  return normalize({
+    v: 1,
+    rev: Math.max(a.rev || 0, b.rev || 0),
+    updatedAt: Math.max(a.updatedAt || 0, b.updatedAt || 0),
+    groupName: groupFromA ? (a.groupName || b.groupName) : (b.groupName || a.groupName),
+    groupUpdatedAt: Math.max(a.groupUpdatedAt || 0, b.groupUpdatedAt || 0),
+    members: mergeRecords(a.members, b.members, tomb),
+    waiting: mergeRecords(a.waiting, b.waiting, tomb),
+    presets: mergeRecords(a.presets, b.presets, tomb),
+    days, tomb
+  });
+}
+function fingerprint(state) {
+  const days = {};
+  for (const date of Object.keys(state.days || {}).sort()) {
+    days[date] = state.days[date];
+  }
+  const tomb = {};
+  for (const k of Object.keys(state.tomb || {}).sort()) tomb[k] = state.tomb[k];
+  return JSON.stringify({
+    groupName: state.groupName, groupUpdatedAt: state.groupUpdatedAt,
+    members: state.members, waiting: state.waiting, presets: state.presets, days, tomb
+  });
+}
+function blankState(owner, groupName) {
+  const now = Date.now();
+  return normalize({
+    v: 1, rev: 1, updatedAt: now, groupName, groupUpdatedAt: now,
+    members: [{
+      ...owner, updatedAt: now, color: owner.color || "leaf",
+      columns: owner.columns || defaultColumns(now),
+      presets: owner.presets || starterPresets(now),
+      blurb: owner.blurb || ""
+    }], waiting: [],
+    presets: PRESET_TEXTS.map((text) => ({ id: uid(), text, updatedAt: now })),
+    days: {}, tomb: {}
+  });
+}
+
+async function apiGet() {
+  const res = await fetch(API + "/" + encodeURIComponent(room.id) + "?t=" + Date.now(), { cache: "no-store" });
+  if (res.status === 404) { const err = new Error("missing"); throw err; }
+  if (!res.ok) throw new Error("get " + res.status);
+  return res.json();
+}
+async function apiPut(body) {
+  const res = await fetch(API + "/" + encodeURIComponent(room.id), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", "X-Bin-Key": room.key },
+    body: JSON.stringify(body)
+  });
+  if (res.status === 429) throw new Error("429");
+  if (!res.ok) throw new Error("put " + res.status);
+}
+async function apiCreate(body) {
+  const res = await fetch(API, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error("create " + res.status);
+  return res.json();
+}
+
+function scheduleFlush(delay = 450) {
+  clearTimeout(flushTimer);
+  flushTimer = setTimeout(() => { flush(); }, delay);
+}
+function markDirty() {
+  editSeq += 1;
+  data.updatedAt = Date.now();
+  dirty = true;
+  saveCache();
+  setSync("saved");
+  rememberTeam();
+  scheduleFlush();
+}
+function commit() {
+  data = normalize(data);
+  markDirty();
+  requestRender();
+}
+async function flush() {
+  if (!room.id || !data || !dirty) return;
+  if (flushing) { flushAgain = true; return; }
+  flushing = true;
+  const seq = editSeq;
+  const before = fingerprint(data);
+  setSync("saving");
+  try {
+    let ok = false;
+    for (let guard = 0; guard < 4; guard++) {
+      const remote = await apiGet();
+      let next = remote && Array.isArray(remote.members) ? mergeState(data, remote) : normalize(data);
+      if (editSeq !== seq) {
+        data = mergeState(data, next);
+        dirty = true;
+        saveCache();
+        scheduleFlush(250);
+        setSync("saved");
+        return;
+      }
+      next.rev = Math.max(next.rev || 0, remote?.rev || 0) + 1;
+      next.updatedAt = Date.now();
+      const size = new Blob([JSON.stringify(next)]).size;
+      if (size > 90000) toast("Dữ liệu nhóm gần đầy 100 KB. Hãy xoá bớt việc cũ.");
+      await apiPut(next);
+      const check = await apiGet();
+      if (check && check.rev === next.rev) {
+        if (editSeq !== seq) {
+          data = mergeState(data, next);
+          dirty = true;
+          saveCache();
+          scheduleFlush(250);
+          setSync("saved");
+          return;
+        }
+        data = normalize(next);
+        dirty = false;
+        saveCache();
+        setSync("synced");
+        ok = true;
+        if (fingerprint(data) !== before) requestRender();
+        break;
+      }
+      data = check ? mergeState(next, check) : next;
+      dirty = true;
+    }
+    if (!ok) {
+      dirty = true;
+      setSync("error");
+      scheduleFlush(5000);
+    }
+  } catch (err) {
+    console.error(err);
+    dirty = true;
+    setSync("error");
+    scheduleFlush(String(err.message).includes("429") ? 60000 : 5000);
+  } finally {
+    flushing = false;
+    if (flushAgain) {
+      flushAgain = false;
+      if (dirty) scheduleFlush(200);
+    }
+  }
+}
+async function poll() {
+  if (!room.id || !data || screen === "welcome" || screen === "loading" || screen === "error") return;
+  if (polling || flushing || dirty || dragging) return;
+  polling = true;
+  try {
+    const remote = await apiGet();
+    if (!remote || !Array.isArray(remote.members)) return;
+    const remoteN = normalize(clone(remote));
+    const merged = mergeState(data, remoteN);
+    const fpData = fingerprint(data);
+    const fpMerged = fingerprint(merged);
+    const fpRemote = fingerprint(remoteN);
+    if (fpMerged !== fpRemote) {
+      data = merged;
+      dirty = true;
+      saveCache();
+      scheduleFlush(200);
+      requestRender();
+    } else if (fpMerged !== fpData) {
+      data = merged;
+      saveCache();
+      setSync("synced");
+      requestRender();
+    } else if (ui.sync !== "saving") setSync("synced");
+  } catch (err) {
+    if (ui.sync === "synced") setSync("error");
+  } finally {
+    polling = false;
+  }
+}
+function startLoops() {
+  if (pollTimer) return;
+  pollTimer = setInterval(() => { poll(); }, 2500);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+  window.addEventListener("pagehide", () => {
+    if (!dirty || !room.id || !data) return;
+    fetch(API + "/" + encodeURIComponent(room.id), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "X-Bin-Key": room.key },
+      body: JSON.stringify(data),
+      keepalive: true
+    }).catch(() => {});
+  });
+}
+
+function findTask(id) {
+  for (const date of Object.keys(data.days || {})) {
+    const day = ensureDay(date);
+    for (const [slot, box] of Object.entries(day.cols)) {
+      const items = box.items || [];
+      const task = items.find((t) => t.id === id);
+      if (task) return { task, date, slot, items };
+    }
+  }
+  return null;
+}
+function slotObj(date, slot, touch) {
+  const day = ensureDay(date);
+  if (!day.cols[slot]) day.cols[slot] = { updatedAt: 0, items: [] };
+  if (touch) day.cols[slot].updatedAt = Date.now();
+  if (slot === "morning" || slot === "afternoon") day[slot] = day.cols[slot];
+  return day.cols[slot];
+}
+function assigneeForNew() {
+  const person = currentPerson();
+  return person ? person.id : null;
+}
+function addTask(date, slot, text) {
+  const person = currentPerson();
+  const assigneeId = assigneeForNew();
+  if (!person?.columns?.some((c) => c.id === slot) || !canEditSheet(assigneeId)) return;
+  const clean = String(text || "").replace(/\s+/g, " ").trim().slice(0, 500);
+  if (!clean || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+  const now = Date.now();
+  const task = canonTask({
+    id: uid(), text: clean, textAt: now, done: false, doneAt: now,
+    assigneeId, assigneeName: memberName(assigneeId) || "Chưa rõ", assignAt: now, movedAt: now
+  });
+  slotObj(date, slot, true).items.push(task);
+  ui.flashId = task.id;
+  ui.selDate = date;
+  ui.selSlot = slot;
+  ui.justAdded = true;
+  commit();
+  ui.justAdded = false;
+}
+function toggleTask(id, done) {
+  const found = findTask(id);
+  if (!found || !canTouch(found.task)) return;
+  found.task.done = done;
+  found.task.doneAt = Date.now();
+  commit();
+}
+function updateTaskText(id, text, finalTrim) {
+  const found = findTask(id);
+  if (!found || !canTouch(found.task)) return false;
+  const next = finalTrim ? text.replace(/\s+/g, " ").trim().slice(0, 500) : text.slice(0, 500);
+  if (next === found.task.text) return false;
+  found.task.text = next;
+  found.task.textAt = Date.now();
+  markDirty();
+  return true;
+}
+function deleteTask(id) {
+  const found = findTask(id);
+  if (!found || !canTouch(found.task)) return;
+  const now = Date.now();
+  data.tomb[id] = now;
+  found.items.splice(found.items.indexOf(found.task), 1);
+  slotObj(found.date, found.slot, true);
+  commit();
+}
+function moveTask(id, toDate, toSlot, beforeId) {
+  const existing = findTask(id);
+  if (!existing || !canTouch(existing.task)) return;
+  const owner = data.members.find((m) => m.id === existing.task.assigneeId);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(toDate) || !owner?.columns?.some((c) => c.id === toSlot)) return;
+  const found = findTask(id);
+  if (!found) return;
+  if (found.date === toDate && found.slot === toSlot && !beforeId) return;
+  const now = Date.now();
+  const task = found.task;
+  found.items.splice(found.items.indexOf(task), 1);
+  slotObj(found.date, found.slot, true);
+  task.movedAt = now;
+  const dest = slotObj(toDate, toSlot, true);
+  const items = dest.items.filter((t) => t.id !== id);
+  let idx = items.length;
+  if (beforeId && beforeId !== id) {
+    const at = items.findIndex((t) => t.id === beforeId);
+    if (at >= 0) idx = at;
+  }
+  items.splice(idx, 0, task);
+  dest.items = items;
+  ui.selDate = toDate;
+  ui.selSlot = toSlot;
+  ui.panel = null;
+  ui.move = null;
+  commit();
+}
+function addPreset(text) {
+  const person = currentPerson();
+  if (!person || !canEditSheet(person.id)) return;
+  const clean = String(text || "").replace(/\s+/g, " ").trim().slice(0, 40);
+  if (!clean) return;
+  if ((person.presets || []).some((p) => fold(p.text) === fold(clean))) { toast("Thẻ này đã có"); return; }
+  person.presets = person.presets || [];
+  person.presets.push({ id: uid(), text: clean, updatedAt: Date.now() });
+  person.updatedAt = Date.now();
+  ui.addingPreset = false;
+  commit();
+}
+function deletePreset(id) {
+  const person = currentPerson();
+  if (!person || !canEditSheet(person.id)) return;
+  const p = (person.presets || []).find((x) => x.id === id);
+  if (!p) return;
+  person.presets = person.presets.filter((x) => x.id !== id);
+  person.updatedAt = Date.now();
+  commit();
+}
+function addColumn(raw) {
+  const person = currentPerson();
+  if (!person || !canEditSheet(person.id)) return;
+  const name = cleanName(raw).slice(0, 24);
+  if (!name) { toast("Hãy đặt tên cột"); return; }
+  if (person.columns.length >= 4) { toast("Mỗi trang tối đa 4 cột"); return; }
+  if (person.columns.some((c) => fold(c.name) === fold(name))) { toast("Cột này đã có"); return; }
+  const id = "c" + uid().replace(/-/g, "").slice(0, 12);
+  person.columns.push({ id, name, updatedAt: Date.now() });
+  person.updatedAt = Date.now();
+  ui.addingColumn = false;
+  ui.selSlot = id;
+  commit();
+}
+function renameColumn(id, raw) {
+  const person = currentPerson();
+  if (!person || !canEditSheet(person.id)) return;
+  const col = person.columns.find((c) => c.id === id);
+  if (!col) return;
+  const name = cleanName(raw).slice(0, 24);
+  if (!name) { requestRender(); return; }
+  if (name === col.name) return;
+  if (person.columns.some((c) => c.id !== id && fold(c.name) === fold(name))) {
+    toast("Cột này đã có");
+    requestRender();
+    return;
+  }
+  col.name = name;
+  col.updatedAt = Date.now();
+  person.updatedAt = Date.now();
+  commit();
+}
+function deleteColumn(id) {
+  const person = currentPerson();
+  if (!person || !canEditSheet(person.id)) return;
+  if (person.columns.length < 2) { toast("Giữ lại ít nhất một cột"); return; }
+  const col = person.columns.find((c) => c.id === id);
+  if (!col) return;
+  const fallback = person.columns.find((c) => c.id !== id);
+  if (!confirm("Xoá cột " + col.name + "? Việc trong cột sẽ chuyển sang " + fallback.name + ".")) return;
+  for (const date of Object.keys(data.days)) {
+    const box = ensureDay(date).cols[id];
+    if (!box?.items?.length) continue;
+    const dest = slotObj(date, fallback.id, true);
+    dest.items.push(...box.items.filter((t) => t.assigneeId === person.id));
+    box.items = box.items.filter((t) => t.assigneeId !== person.id);
+    box.updatedAt = Date.now();
+  }
+  person.columns = person.columns.filter((c) => c.id !== id);
+  person.updatedAt = Date.now();
+  if (ui.selSlot === id) ui.selSlot = fallback.id;
+  commit();
+}
+function setColor(color) {
+  const person = me();
+  if (!person || !canEditSheet(person.id)) return;
+  if (!SWATCHES.some((s) => s.id === color) || person.color === color) return;
+  person.color = color;
+  person.updatedAt = Date.now();
+  commit();
+}
+function setBlurb(raw) {
+  const person = currentPerson();
+  if (!person || person.id !== meId) return;
+  const blurb = String(raw || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (blurb === (person.blurb || "")) return;
+  person.blurb = blurb;
+  person.updatedAt = Date.now();
+  commit();
+}
+function submitAddPerson() {
+  if (me()?.role === "viewer") return;
+  const typed = cleanName(ui.addQuery);
+  if (!typed) { toast("Hãy gõ tên của bạn"); return; }
+  const existing = data.members.find((m) => fold(m.name) === fold(typed));
+  if (existing) {
+    meId = existing.id;
+    saveSession();
+    ui.tab = existing.id;
+    ui.panel = null;
+    ui.addQuery = "";
+    requestRender();
+    toast("Đã mở tab của " + existing.name);
+    return;
+  }
+  const wait = data.waiting.find((w) => fold(w.name) === fold(typed));
+  const now = Date.now();
+  const person = {
+    id: wait ? wait.id : uid(),
+    name: typed,
+    role: "member",
+    updatedAt: now,
+    color: SWATCHES[data.members.length % SWATCHES.length].id,
+    columns: defaultColumns(now),
+    presets: starterPresets(now),
+    blurb: ""
+  };
+  if (wait) data.waiting = data.waiting.filter((w) => w.id !== wait.id);
+  data.members.push(person);
+  meId = person.id;
+  saveSession();
+  ui.tab = person.id;
+  ui.panel = null;
+  ui.addQuery = "";
+  commit();
+  toast("Đã tạo tab của " + person.name);
+}
+function renameSheet(id, raw) {
+  const member = data.members.find((m) => m.id === id);
+  if (!member || (member.id !== meId && !canManage())) return;
+  const name = cleanName(raw);
+  if (!name) { requestRender(); return; }
+  if (name === member.name) return;
+  if (data.members.some((m) => m.id !== id && fold(m.name) === fold(name))) {
+    toast("Tên này đã có tab khác");
+    requestRender();
+    return;
+  }
+  member.name = name;
+  member.updatedAt = Date.now();
+  commit();
+}
+function removeMember(id) {
+  if (!canManage()) return;
+  const member = data.members.find((m) => m.id === id);
+  if (!member || member.role === "owner") return;
+  if (!confirm("Xoá " + member.name + " khỏi nhóm?")) return;
+  data.tomb[id] = Date.now();
+  data.members = data.members.filter((m) => m.id !== id);
+  if (ui.tab === id) ui.tab = "all";
+  commit();
+  if (id === meId) {
+    meId = null;
+    saveSession();
+    screen = "app";
+    ui.tab = "all";
+    ui.panel = null;
+    requestRender();
+  }
+}
+function setRole(id, role) {
+  if (!canManage()) return;
+  const member = data.members.find((m) => m.id === id);
+  if (!member || member.role === "owner") return;
+  if (!["admin", "member", "viewer"].includes(role) || member.role === role) return;
+  member.role = role;
+  member.updatedAt = Date.now();
+  commit();
+  toast("Đã cập nhật vai trò");
+}
+
+function statsOf(list) {
+  const total = list.length;
+  const done = list.filter((t) => t.done).length;
+  return { done, total, p: total ? Math.round(done * 100 / total) : null };
+}
+function pctText(s) { return s.p == null ? "—" : s.p + "%"; }
+function scoreText(s) { return "✔ " + s.done + "/" + s.total + " · " + pctText(s); }
+function ratioCell(s) { return s.total ? (s.done + "/" + s.total + " · " + pctText(s)) : "—"; }
+function allTasks() {
+  const out = [];
+  for (const [date, day] of Object.entries(data.days || {})) {
+    for (const [slot, box] of Object.entries(day.cols || {})) {
+      for (const task of box.items || []) out.push({ ...task, date, slot });
+    }
+  }
+  return out;
+}
+function loadTeams() {
+  try {
+    const list = JSON.parse(localStorage.getItem(TEAMS_KEY) || "[]");
+    return Array.isArray(list) ? list.filter((t) => t?.id && t.key && t.name) : [];
+  } catch { return []; }
+}
+function rememberTeam() {
+  if (!room?.id || !room.key || !data?.groupName) return;
+  const mine = me();
+  const next = [{ id: room.id, key: room.key, name: data.groupName, memberId: meId || null, color: mine?.color || "leaf" },
+    ...loadTeams().filter((t) => t.id !== room.id)].slice(0, 24);
+  try { localStorage.setItem(TEAMS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+}
+function visibleOf(items) {
+  if (ui.tab === "all" || ui.tab === "stats") return items;
+  return items.filter((t) => t.assigneeId === ui.tab);
+}
+function currentPerson() {
+  if (ui.tab === "all" || ui.tab === "stats") return null;
+  return data.members.find((m) => m.id === ui.tab) || null;
+}
+
+function logo() {
+  return '<div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 12.5 9.2 17 19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>';
+}
+function renderWelcome() {
+  const saved = loadSession();
+  const teams = loadTeams();
+  const cards = teams.map((t) => {
+    const s = swatchById(t.color);
+    return '<button type="button" class="team-card" data-act="open-team" data-id="' + esc(t.id) + '" style="' + styleOf(t.color) + '">' +
+      '<span class="team-mark" style="background:' + s.solid + '">' + esc(initial(t.name)) + '</span>' +
+      '<strong>' + esc(t.name) + '</strong><small>Mở team này</small></button>';
+  }).join("");
+  return '<div class="home"><div class="home-top">' + themeSwitch() + '</div><header class="hero-panel">' + logo() +
+    '<div class="eyebrow">Nhiều team · timeline riêng</div><h1>Mỗi người một trang, mỗi team một phòng.</h1>' +
+    '<p>Tạo team và gửi liên kết. Trong team, ai cũng tự lập tab, tự chọn màu, tự đặt tên cột và thẻ việc của mình. Trang tổng chỉ để xem tiến độ.</p></header>' +
+    (cards ? '<div class="team-grid">' + cards + "</div>" : '<p class="hint">Chưa có team nào trên máy này.</p>') +
+    '<div class="welcome-grid"><form class="card stack" data-act="create-form"><h2>Tạo team mới</h2><p class="hint">Bạn sẽ là chủ team, và có sẵn trang của mình.</p>' +
+    '<label for="myName">Tên của bạn</label><input class="text-input" id="myName" maxlength="40" autocomplete="name" required placeholder="Ví dụ: An">' +
+    '<label for="groupNameInput">Tên team</label><input class="text-input" id="groupNameInput" maxlength="60" placeholder="Team kinh doanh">' +
+    '<button class="btn primary" id="createBtn" type="submit">Tạo team</button></form>' +
+    '<form class="card stack" data-act="join-form"><h2>Vào team có sẵn</h2><p class="hint">Dán liên kết người tạo gửi cho bạn.</p>' +
+    '<label for="joinLink">Liên kết team</label><input class="text-input" id="joinLink" placeholder="Dán liên kết tại đây">' +
+    '<button class="btn primary" id="joinBtn" type="submit">Vào team</button></form></div>' +
+    (saved?.id && saved?.key && !teams.some((t) => t.id === saved.id) ? '<p><button class="btn" type="button" data-act="resume">Vào lại team trên máy này</button></p>' : '') +
+    '<p class="fine">Mỗi team là một phòng riêng trên mây, gia hạn thêm 30 ngày mỗi lần có người sửa. Chỉ gửi liên kết cho người trong team.</p></div>';
+}
+function renderLoading() {
+  return '<div class="gate"><div class="card stack"><div class="home-top">' + themeSwitch() + '</div><h1>Đang mở nhóm…</h1><p class="hint">Đang tải lịch dùng chung.</p></div></div>';
+}
+function renderError() {
+  return '<div class="gate"><div class="card stack"><div class="home-top">' + themeSwitch() + '</div><h1>Chưa mở được nhóm</h1><p>' + esc(ui.error) + '</p>' +
+    '<button class="btn primary" type="button" data-act="retry">Thử lại</button>' +
+    '<button class="btn ghost" type="button" data-act="go-welcome" style="color:var(--ink);background:var(--bg)">Về trang đầu</button></div></div>';
+}
+function renderPick() {
+  const pending = data.waiting.find((w) => w.id === meId);
+  return '<div class="gate"><div class="card"><div class="eyebrow">Timeline nhóm</div><h1>' + esc(data.groupName) + '</h1>' +
+    '<p class="lead">Chọn đúng tên của bạn. Liên kết này là chìa khoá của nhóm.</p><div class="people">' +
+    data.members.map((m) => '<button type="button" class="person' + (ui.confirmId === m.id ? " is-on" : "") + '" data-act="enter" data-id="' + esc(m.id) + '">' +
+      '<span class="avatar lg" style="background:' + colorOf(m.id) + '">' + esc(initial(m.name)) + '</span><span><strong>' + esc(m.name) + '</strong><small>' +
+      (ui.confirmId === m.id ? "Bấm lần nữa để vào" : esc(ROLE_NAME[m.role])) + '</small></span></button>').join("") +
+    '</div><form data-act="pick-form" class="stack"><label>Chưa thấy tên bạn?</label><div class="row">' +
+    '<input class="text-input" name="name" maxlength="40" placeholder="Gõ tên của bạn" value="' + esc(pending?.name || "") + '" required>' +
+    '<button class="btn primary" type="submit">Gửi tên</button></div>' +
+    (pending ? '<p class="hint">Đã gửi tên ' + esc(pending.name) + '. Khi chủ nhóm thêm bạn, trang sẽ tự mở.</p>' : '<p class="hint">Chủ nhóm gõ đúng tên này là tab của bạn xuất hiện.</p>') +
+    '</form><p><button class="btn" type="button" data-act="copy-link">Chép liên kết nhóm</button></p></div></div>';
+}
+function renderHeader() {
+  const who = me();
+  const role = who?.role || "guest";
+  return '<header class="top"><div class="top-inner"><div class="brand">' + logo() + '<div><div class="eyebrow">Timeline nhóm</div>' +
+    (canManage()
+      ? '<input class="group-name" data-act="group-name" aria-label="Tên team" maxlength="60" value="' + esc(data.groupName) + '">'
+      : '<h1 class="group-title">' + esc(data.groupName) + '</h1>') +
+    '</div></div><div class="tools"><span class="badge ' + esc(role) + '">' + esc(ROLE_NAME[role] || "Khách") + '</span>' +
+    themeSwitch() +
+    '<button type="button" class="sync ' + ui.sync + '" id="syncState" data-act="retry-sync"><i></i><span class="sync-label">' + esc(SYNC_NAME[ui.sync]) + '</span></button>' +
+    '<button type="button" class="btn ghost" data-act="share">Chia sẻ</button>' +
+    (canManage() ? '<button type="button" class="btn ghost" data-act="members">Thành viên</button>' : '') +
+    '<button type="button" class="btn ghost" data-act="teams">Các team</button>' +
+    (who ? '<div class="who"><span class="avatar is-me" style="background:' + swatchById(who.color).solid + '">' + esc(initial(who.name)) + '</span><span>' + esc(who.name) + '</span></div>' +
+      '<button type="button" class="btn ghost small" data-act="switch-user">Đổi người</button>' : '') +
+    '</div></div></header>';
+}
+function renderPresets() {
+  const person = currentPerson();
+  const editable = canEditSheet(person?.id);
+  const presets = person?.presets || [];
+  const chips = presets.map((p) => '<span class="chip-wrap"><button type="button" class="chip" ' + (editable && allowDrag() ? 'draggable="true" data-drag="preset"' : "") +
+    ' data-act="use-preset" data-id="' + esc(p.id) + '">' + esc(p.text) + '</button>' +
+    (editable ? '<button type="button" class="icon-btn danger" data-act="del-preset" data-id="' + esc(p.id) + '" aria-label="Xoá thẻ ' + esc(p.text) + '">×</button>' : '') +
+    '</span>').join("");
+  const adder = editable
+    ? (ui.addingPreset
+      ? '<form class="row" data-act="preset-form"><input class="text-input" data-act="new-preset" data-focus="new-preset" maxlength="40" placeholder="Tên thẻ mới" aria-label="Tên thẻ mới"><button class="btn primary small" type="submit">Thêm</button></form>'
+      : '<button type="button" class="chip" data-act="adding-preset">+ Thêm thẻ</button>')
+    : "";
+  const col = (person?.columns || []).find((c) => c.id === ui.selSlot) || person?.columns?.[0];
+  const buoi = col?.name || "cột đang chọn";
+  return '<section class="panel"><div class="section-head"><h2>Thẻ của trang này</h2></div>' +
+    '<div class="preset-row">' + chips + adder + '</div>' +
+    '<p class="hint">Thẻ này chỉ thuộc trang của ' + esc(person?.name || "bạn") + '. Kéo vào một cột, hoặc trên điện thoại chạm để thêm vào <strong>' + esc(buoi) + " · " + esc(formatFull(ui.selDate)) + '</strong>.</p></section>';
+}
+function renderNav() {
+  const prevLabel = ui.view === "week" ? "Tuần trước" : "Ngày trước";
+  const nextLabel = ui.view === "week" ? "Tuần sau" : "Ngày sau";
+  return '<div class="nav-row"><button type="button" class="btn" data-act="nav-prev" aria-label="' + prevLabel + '" style="background:var(--card);color:var(--ink)">‹</button>' +
+    '<button type="button" class="btn primary" data-act="nav-today">Hôm nay</button>' +
+    '<button type="button" class="btn" data-act="nav-next" aria-label="' + nextLabel + '" style="background:var(--card);color:var(--ink)">›</button>' +
+    '<input class="date-input" type="date" data-act="pick-date" value="' + esc(ui.date) + '" aria-label="Chọn ngày">' +
+    '<div class="seg" role="group" aria-label="Chế độ xem"><button type="button" data-act="view" data-view="day" aria-pressed="' + (ui.view === "day") + '" class="' + (ui.view === "day" ? "is-on" : "") + '">Ngày</button>' +
+    '<button type="button" data-act="view" data-view="week" aria-pressed="' + (ui.view === "week") + '" class="' + (ui.view === "week" ? "is-on" : "") + '">Tuần</button></div></div>';
+}
+function renderTabs() {
+  const tabs = [["all", "Tổng", false], ["stats", "Thống kê", false], ...data.members.map((m) => [m.id, m.name, true])];
+  const canMake = !me();
+  return '<div class="tabbar"><div class="tabs" role="tablist">' + tabs.map(([id, label, person]) =>
+    '<button type="button" class="tab' + (ui.tab === id ? " is-on" : "") + '" role="tab" aria-selected="' + (ui.tab === id) + '" data-act="tab" data-id="' + esc(id) + '" title="' + esc(label) + '">' +
+    (person ? '<span class="avatar' + (id === meId ? " is-me" : "") + '" style="background:' + swatchById(data.members.find((m) => m.id === id)?.color).solid + '">' + esc(initial(label)) + "</span>" : "") +
+    '<span class="tab-label">' + esc(label) + "</span></button>").join("") +
+    '</div>' + (canMake ? '<button type="button" class="tab tab-add" data-act="add-person">＋ Tab của tôi</button>' : "") + "</div>";
+}
+function renderAddPanel() {
+  const q = ui.addQuery.trim();
+  const f = fold(q);
+  const matches = q ? data.members.filter((m) => fold(m.name).includes(f)).slice(0, 6) : [];
+  return '<section class="panel add-box"><div class="section-head"><h2>Tab của tôi</h2><button type="button" class="btn small" data-act="close-panel" style="background:var(--bg);color:var(--ink)">Đóng</button></div>' +
+    '<p class="hint">Gõ tên của bạn rồi nhấn Enter. Tab này là trang riêng, giống một sheet. Việc bạn thêm chỉ nằm trên timeline của bạn.</p>' +
+    '<div class="row"><input class="text-input" data-act="add-query" data-focus="add-query" maxlength="40" placeholder="Tên của bạn" value="' + esc(ui.addQuery) + '" aria-label="Tên của bạn">' +
+    '<button type="button" class="btn primary" data-act="add-submit">Tạo tab</button></div>' +
+    matches.map((m) => '<div class="suggest"><span>' + esc(m.name) + ' · đã có tab</span><button type="button" class="btn small primary" data-act="pick-suggestion" data-name="' + esc(m.name) + '">Mở tab này</button></div>').join("") +
+    "</section>";
+}
+function taskOptions(task) {
+  const list = data.members.slice();
+  if (task && !list.some((m) => m.id === task.assigneeId)) list.push({ id: task.assigneeId, name: task.assigneeName || "Đã rời nhóm" });
+  return list.map((m) => '<option value="' + esc(m.id) + '"' + (m.id === task.assigneeId ? " selected" : "") + ">" + esc(m.name) + "</option>").join("");
+}
+function renderTask(task, date, slot) {
+  const edit = canTouch(task);
+  return '<article class="task' + (task.done ? " is-done" : "") + (edit ? "" : " is-locked") + (task.id === ui.flashId ? " flash" : "") + '" data-id="' + esc(task.id) + '">' +
+    (edit ? '<button type="button" class="grip" ' + (allowDrag() ? 'draggable="true" data-drag="task" ' : "") + 'data-id="' + esc(task.id) + '" data-date="' + esc(date) + '" data-slot="' + esc(slot) + '" aria-label="Kéo để chuyển việc" title="Kéo để chuyển">⋮⋮</button>' : "") +
+    '<input class="check" type="checkbox" data-act="toggle" data-id="' + esc(task.id) + '"' + (task.done ? " checked" : "") + (edit ? "" : " disabled") + ' aria-label="Đánh dấu hoàn thành">' +
+    '<div class="task-text" data-act="text" data-id="' + esc(task.id) + '" contenteditable="' + (edit ? "true" : "false") + '" spellcheck="true">' + esc(task.text) + "</div>" +
+    (edit ? '<button type="button" class="icon-btn move" data-act="open-move" data-id="' + esc(task.id) + '" aria-label="Chuyển sang buổi khác">↔</button>' +
+      '<button type="button" class="icon-btn del danger" data-act="del-task" data-id="' + esc(task.id) + '" aria-label="Xoá việc">×</button>' : "") +
+    "</article>";
+}
+function columnTasks(person, date, colId) {
+  const day = data.days[date];
+  const items = day?.cols?.[colId]?.items || day?.[colId]?.items || [];
+  return items.filter((t) => t.assigneeId === person.id);
+}
+function personDayTasks(person, date) {
+  return (person.columns || []).flatMap((col) => columnTasks(person, date, col.id));
+}
+function renderOverview() {
+  const dates = ui.view === "week" ? weekDates(ui.date) : [ui.date];
+  const mine = me();
+  const intro = mine
+    ? '<p class="context">Trang tổng của team. Mỗi người giữ timeline riêng. Việc của bạn nằm ở tab <strong>' + esc(mine.name) + "</strong>.</p>"
+    : '<p class="context">Trang tổng của team. Bấm <strong>＋ Tab của tôi</strong>, gõ tên, rồi tự dựng timeline trên trang của bạn.</p>';
+  return intro + dates.map((date) => {
+    const isToday = date === today();
+    const all = data.members.flatMap((m) => personDayTasks(m, date));
+    const score = statsOf(all);
+    const head = '<section class="day' + (isToday ? " is-today" : "") + '"><div class="day-head"><h2>' + esc(formatFull(date)) +
+      (isToday ? '<span class="today-chip">Hôm nay</span>' : "") + '</h2><div class="score">' + esc(scoreText(score)) +
+      (score.total ? '<span class="meter"><span style="width:' + score.p + '%"></span></span>' : "") + "</div></div>";
+    if (ui.view === "week") {
+      const rows = data.members.map((m) => {
+        const st = statsOf(personDayTasks(m, date));
+        return '<tr class="person-row" data-act="tab" data-id="' + esc(m.id) + '"><th scope="row">' + esc(m.name) + '</th><td class="num">' + esc(ratioCell(st)) + "</td></tr>";
+      }).join("");
+      return head + '<div class="table-wrap"><table class="sheet"><thead><tr><th>Người</th><th>Tiến độ</th></tr></thead><tbody>' +
+        rows + "</tbody></table></div></section>";
+    }
+    const cards = data.members.map((m) => {
+      const st = statsOf(personDayTasks(m, date));
+      const cols = (m.columns || []).map((col) => {
+        const list = columnTasks(m, date, col.id);
+        const cst = statsOf(list);
+        return '<div class="mini-slot"><h3>' + esc(col.name) + " <span>" + cst.done + "/" + cst.total + "</span></h3>" + miniList(list) + "</div>";
+      }).join("");
+      return '<article class="person-card" style="' + styleOf(m.color) + '"><button type="button" class="person-open" data-act="tab" data-id="' + esc(m.id) + '">' +
+        '<span class="avatar" style="background:' + swatchById(m.color).solid + '">' + esc(initial(m.name)) + '</span><span class="grow">' + esc(m.name) +
+        (m.blurb ? '<small style="display:block;font-weight:500;color:var(--muted)">' + esc(m.blurb) + "</small>" : "") +
+        '</span><span class="score">' + esc(scoreText(st)) + "</span></button>" +
+        '<div class="mini-slots">' + cols + "</div></article>";
+    }).join("");
+    return head + '<div class="people-board">' + cards + "</div></section>";
+  }).join("");
+}
+function renderDays() {
+  const dates = ui.view === "week" ? weekDates(ui.date) : [ui.date];
+  const person = currentPerson();
+  if (person && !person.columns.some((c) => c.id === ui.selSlot)) ui.selSlot = person.columns[0]?.id || "morning";
+  const edit = canEditSheet(person.id);
+  const mine = person.id === meId;
+  const nameField = (mine || canManage())
+    ? '<input id="sheet-name" class="text-input sheet-name" data-act="rename-sheet" data-focus="rename-sheet" data-id="' + esc(person.id) + '" maxlength="40" value="' + esc(person.name) + '" aria-label="Tên trang của bạn">'
+    : "<h2>" + esc(person.name) + "</h2>";
+  const swatches = edit
+    ? '<div class="swatches" role="group" aria-label="Màu trang">' + SWATCHES.map((s) =>
+      '<button type="button" class="swatch' + (person.color === s.id ? " is-on" : "") + '" data-act="set-color" data-color="' + s.id + '" style="background:' + s.solid + '" aria-label="Màu ' + esc(s.name) + '"></button>').join("") + "</div>"
+    : "";
+  const blurb = mine
+    ? '<input class="blurb" data-act="blurb" data-focus="blurb" maxlength="80" placeholder="Một dòng cho riêng bạn" value="' + esc(person.blurb || "") + '" aria-label="Dòng ghi chú riêng">'
+    : (person.blurb ? '<p class="hint" style="margin:4px 0 0">' + esc(person.blurb) + "</p>" : "");
+  const addCol = edit
+    ? (ui.addingColumn
+      ? '<form class="row" data-act="column-form"><input class="text-input" data-act="new-column" data-focus="new-column" maxlength="24" placeholder="Tên cột, ví dụ Tối" aria-label="Tên cột mới"><button class="btn primary small" type="submit">Thêm</button></form>'
+      : '<button type="button" class="btn small" data-act="adding-column" style="background:var(--card)">+ Thêm cột</button>')
+    : "";
+  const intro = mine
+    ? '<p class="context">Trang này là của bạn. Đổi màu, đổi tên cột, thêm thẻ — người khác không bị kéo theo kiểu của bạn.</p>'
+    : '<p class="context">Đang xem trang của <strong>' + esc(person.name) + "</strong>." + (edit ? " Bạn có thể sửa giúp." : " Chỉ người này ghi việc vào trang này.") + "</p>";
+  const banner = me()?.role === "viewer" ? '<div class="banner">Bạn đang ở chế độ chỉ xem.</div>' : "";
+  const identity = '<section class="identity"><div style="flex:1;min-width:200px"><p class="eyebrow">Trang riêng</p>' + nameField + blurb + '</div><div class="stack">' + swatches + addCol + "</div></section>";
+  return banner + identity + intro + dates.map((date) => {
+    const lists = person.columns.map((col) => visibleOf(columnTasks(person, date, col.id)));
+    const score = statsOf(lists.flat());
+    const isToday = date === today();
+    return '<section class="day' + (isToday ? " is-today" : "") + '"><div class="day-head"><h2>' + esc(formatFull(date)) +
+      (isToday ? '<span class="today-chip">Hôm nay</span>' : "") + '</h2><div class="score" aria-label="Tiến độ ngày">' + esc(scoreText(score)) +
+      (score.total ? '<span class="meter"><span style="width:' + score.p + '%"></span></span>' : "") + "</div></div>" +
+      person.columns.map((col, i) => {
+        const list = lists[i];
+        const st = statsOf(list);
+        const selected = ui.selDate === date && ui.selSlot === col.id;
+        const label = edit
+          ? '<input class="col-name" data-act="rename-col" data-focus="col:' + esc(col.id) + '" data-id="' + esc(col.id) + '" maxlength="24" value="' + esc(col.name) + '" aria-label="Tên cột">'
+          : "<strong>" + esc(col.name) + "</strong>";
+        return '<div class="slot' + (selected ? " is-selected" : "") + '" data-date="' + date + '" data-slot="' + esc(col.id) + '">' +
+          '<div class="slot-head"><span>' + label + '</span><button type="button" class="btn small" data-act="select-slot" data-date="' + date + '" data-slot="' + esc(col.id) + '" style="background:var(--card)">' +
+          (selected ? "Đang chọn" : "Chọn") + '</button><span class="num">' + st.done + "/" + st.total + "</span>" +
+          (edit && person.columns.length > 1 ? '<button type="button" class="icon-btn danger" data-act="del-column" data-id="' + esc(col.id) + '" aria-label="Xoá cột ' + esc(col.name) + '">×</button>' : "") +
+          "</div>" +
+          (list.length ? list.map((t) => renderTask(t, date, col.id)).join("") : '<p class="empty">' + (edit ? "Chưa có việc. Kéo thẻ vào đây hoặc ghi chú nhanh bên dưới." : "Chưa có việc.") + "</p>") +
+          (edit ? '<input class="quick" data-act="quick" data-focus="quick:' + date + ":" + col.id + '" data-date="' + date + '" data-slot="' + esc(col.id) + '" placeholder="+ ghi chú nhanh" enterkeyhint="done" aria-label="Ghi chú nhanh ' + esc(col.name) + '">' : "") +
+          "</div>";
+      }).join("") + "</section>";
+  }).join("");
+}
+function miniList(tasks) {
+  if (!tasks.length) return "—";
+  return tasks.map((t) => '<div class="mini' + (t.done ? " is-done" : "") + '">' + (t.done ? "✓ " : "") + esc(t.text) + "</div>").join("");
+}
+function renderSheet(person) {
+  const ym = ui.date.slice(0, 7);
+  const dates = monthDates(ym);
+  const totals = person.columns.map(() => ({ done: 0, total: 0 }));
+  const rows = dates.map((date) => {
+    const cells = person.columns.map((col, i) => {
+      const list = columnTasks(person, date, col.id);
+      totals[i].done += list.filter((t) => t.done).length;
+      totals[i].total += list.length;
+      return list;
+    });
+    return { date, cells, st: statsOf(cells.flat()) };
+  });
+  const allDone = totals.reduce((n, t) => n + t.done, 0);
+  const allTotal = totals.reduce((n, t) => n + t.total, 0);
+  const total = statsOf(Array(allDone).fill({ done: true }).concat(Array(Math.max(0, allTotal - allDone)).fill({ done: false })));
+  return '<section class="sheet-card"><div class="section-head"><h3>Bảng tháng · ' + esc(person.name) + '</h3>' +
+    '<input class="date-input" type="month" data-act="sheet-month" value="' + esc(ym) + '" aria-label="Chọn tháng"></div>' +
+    '<div class="table-wrap"><table class="sheet"><thead><tr><th class="sticky">Ngày</th>' +
+    person.columns.map((col) => "<th>" + esc(col.name) + "</th>").join("") + '<th>% xong</th></tr></thead><tbody>' +
+    rows.map((r) => '<tr class="' + (r.date === today() ? "is-today" : "") + '"><th class="sticky" scope="row">' + esc(formatShort(r.date)) + "</th>" +
+      r.cells.map((list) => "<td>" + miniList(list) + "</td>").join("") + '<td class="num">' + esc(ratioCell(r.st)) + "</td></tr>").join("") +
+    '<tr class="total"><th class="sticky" scope="row">Cả tháng</th>' +
+    totals.map((t) => '<td class="num">' + t.done + "/" + t.total + "</td>").join("") +
+    '<td class="num">' + esc(ratioCell(total)) + "</td></tr></tbody></table></div></section>";
+}
+function renderStats() {
+  const ym = ui.statsMonth || today().slice(0, 7);
+  const tasks = allTasks().filter((t) => t.date.slice(0, 7) === ym);
+  const ids = new Set(data.members.map((m) => m.id));
+  const orphans = tasks.filter((t) => !ids.has(t.assigneeId));
+  const people = data.members.map((m) => ({ member: m, st: statsOf(tasks.filter((t) => t.assigneeId === m.id)) }));
+  const group = statsOf(tasks);
+  const head = data.members.map((m) => "<th>" + esc(m.name) + "</th>").join("") + (orphans.length ? "<th>Đã rời nhóm</th>" : "") + "<th>Cả ngày</th>";
+  const days = monthDates(ym).map((date) => {
+    const dayTasks = tasks.filter((t) => t.date === date);
+    const cells = data.members.map((m) => '<td class="num">' + esc(ratioCell(statsOf(dayTasks.filter((t) => t.assigneeId === m.id)))) + "</td>").join("");
+    const extra = orphans.length ? '<td class="num">' + esc(ratioCell(statsOf(dayTasks.filter((t) => !ids.has(t.assigneeId))))) + "</td>" : "";
+    return '<tr class="' + (date === today() ? "is-today" : "") + '"><th class="sticky" scope="row">' + esc(formatShort(date)) + "</th>" + cells + extra +
+      '<td class="num"><strong>' + esc(ratioCell(statsOf(dayTasks))) + "</strong></td></tr>";
+  }).join("");
+  return '<section class="stats-block"><div class="section-head"><h2>Thống kê hoàn thành</h2>' +
+    '<input class="date-input" type="month" data-act="stats-month" value="' + esc(ym) + '" aria-label="Chọn tháng thống kê"></div>' +
+    '<p class="hint">' + esc(formatMonth(ym)) + "</p></section>" +
+    '<section class="sheet-card"><h3>Theo người</h3><div class="table-wrap"><table class="sheet"><thead><tr><th>Người</th><th>Tổng việc</th><th>Đã xong</th><th>% hoàn thành</th></tr></thead><tbody>' +
+    people.map((p) => '<tr><th scope="row">' + esc(p.member.name) + '</th><td class="num">' + p.st.total + '</td><td class="num">' + p.st.done + '</td><td class="num' + (p.st.p === 100 ? " good" : "") + '">' + esc(pctText(p.st)) +
+      (p.st.total ? '<span class="meter"><span style="width:' + p.st.p + '%"></span></span>' : "") + "</td></tr>").join("") +
+    (orphans.length ? '<tr><th scope="row">Đã rời nhóm</th><td class="num">' + statsOf(orphans).total + '</td><td class="num">' + statsOf(orphans).done + '</td><td class="num">' + esc(pctText(statsOf(orphans))) + "</td></tr>" : "") +
+    '<tr class="total"><th scope="row">Cả nhóm</th><td class="num">' + group.total + '</td><td class="num">' + group.done + '</td><td class="num">' + esc(pctText(group)) + "</td></tr>" +
+    "</tbody></table></div></section>" +
+    '<section class="sheet-card"><h3>Theo ngày</h3><div class="table-wrap"><table class="sheet"><thead><tr><th class="sticky">Ngày</th>' + head + "</tr></thead><tbody>" + days + "</tbody></table></div>" +
+    '<p class="hint">Mỗi ô là số việc xong/tổng và phần trăm.</p></section>';
+}
+function renderShare() {
+  const url = shareUrl();
+  const size = data ? Math.ceil(new Blob([JSON.stringify(data)]).size / 1024) : 0;
+  return '<div class="modal-back" data-act="close-panel"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="shareTitle"><h3 id="shareTitle">Chia sẻ nhóm</h3>' +
+    '<p>Gửi liên kết này cho mọi người trong team. Mỗi team là một phòng riêng. Ai mở liên kết cũng vào được phòng đó.</p>' +
+    '<input class="text-input" id="shareUrl" readonly value="' + esc(url) + '" style="width:100%" aria-label="Liên kết nhóm">' +
+    '<p class="row"><button type="button" class="btn primary" data-act="copy-link">Chép liên kết</button>' +
+    (navigator.share ? '<button type="button" class="btn" data-act="native-share" style="background:var(--bg)">Chia sẻ…</button>' : "") +
+    '<button type="button" class="btn" data-act="close-panel" style="background:var(--bg)">Đóng</button></p>' +
+    '<p class="fine">Dung lượng hiện tại khoảng ' + size + ' KB / 100 KB. Mỗi lần có người sửa, bản trên mây được giữ thêm 30 ngày.</p></div></div>';
+}
+function renderMembers() {
+  const rows = data.members.map((m) => '<div class="member-row"><span class="avatar" style="background:' + colorOf(m.id) + '">' + esc(initial(m.name)) + "</span><div><strong>" + esc(m.name) + "</strong>" +
+    (m.id === meId ? ' <span class="fine">· bạn</span>' : "") + "</div>" +
+    (m.role === "owner" || !canManage()
+      ? '<span class="fine">' + esc(ROLE_NAME[m.role]) + "</span>"
+      : '<select class="select" data-act="role" data-id="' + esc(m.id) + '" aria-label="Vai trò của ' + esc(m.name) + '">' +
+        ["admin", "member", "viewer"].map((r) => '<option value="' + r + '"' + (m.role === r ? " selected" : "") + ">" + ROLE_NAME[r] + "</option>").join("") + "</select>") +
+    (canManage() && m.role !== "owner" ? '<button type="button" class="btn danger small" data-act="remove-member" data-id="' + esc(m.id) + '">Xoá</button>' : "<span></span>") +
+    "</div>").join("");
+  const waiting = data.waiting.length && canManage()
+    ? "<h3>Đang chờ được thêm</h3>" + data.waiting.map((w) => '<div class="suggest"><span>' + esc(w.name) + '</span><button type="button" class="btn small primary" data-act="promote-wait" data-id="' + esc(w.id) + '">Thêm vào nhóm</button></div>').join("")
+    : "";
+  return '<div class="modal-back" data-act="close-panel"><div class="modal" role="dialog" aria-modal="true"><h3>Thành viên</h3>' + rows + waiting +
+    '<p><button type="button" class="btn" data-act="close-panel" style="background:var(--bg)">Đóng</button></p></div></div>';
+}
+function renderMove() {
+  const found = ui.move && findTask(ui.move.id);
+  if (!found) return "";
+  return '<div class="modal-back" data-act="close-panel"><div class="modal" role="dialog" aria-modal="true"><h3>Chuyển việc</h3><p>' + esc(found.task.text) + "</p>" +
+    '<label for="moveDate">Ngày</label><input class="date-input" id="moveDate" data-act="move-date" data-focus="move-date" type="date" value="' + esc(ui.move.date) + '" style="width:100%">' +
+    '<p class="row">' + (data.members.find((m) => m.id === found.task.assigneeId)?.columns || []).map((col) =>
+      '<button type="button" class="btn primary" data-act="apply-move" data-slot="' + esc(col.id) + '">' + esc(col.name) + "</button>").join("") +
+    '<button type="button" class="btn" data-act="close-panel" style="background:var(--bg)">Huỷ</button></p></div></div>';
+}
+function syncScreen() {
+  if (!data || screen !== "app") return;
+  const inGroup = !!(meId && data.members.some((m) => m.id === meId));
+  if (meId && !inGroup) {
+    meId = null;
+    saveSession();
+    ui.panel = null;
+    if (ui.tab !== "all" && ui.tab !== "stats") ui.tab = "all";
+    toast("Tab của bạn không còn trong nhóm");
+  }
+  if (ui.tab !== "all" && ui.tab !== "stats" && !data.members.some((m) => m.id === ui.tab)) ui.tab = "all";
+}
+function captureFocus() {
+  const el = document.activeElement;
+  if (!el || !el.dataset) return null;
+  const key = el.dataset.focus || (el.dataset.act === "add-query" ? "add-query" : "");
+  if (!key) return null;
+  if (ui.justAdded && key.startsWith("quick:")) return { key, start: 0, end: 0, value: "" };
+  return { key, start: el.selectionStart, end: el.selectionEnd, value: "value" in el ? el.value : null };
+}
+function restoreFocus(saved) {
+  if (!saved) return;
+  const el = document.querySelector('[data-focus="' + (window.CSS && CSS.escape ? CSS.escape(saved.key) : saved.key) + '"]');
+  if (!el) return;
+  if (saved.value != null && "value" in el && el.type !== "date" && el.type !== "month") el.value = saved.value;
+  el.focus({ preventScroll: true });
+  if (el.setSelectionRange && saved.start != null) {
+    try { el.setSelectionRange(saved.start, saved.end); } catch { /* ignore */ }
+  }
+}
+function isEditingText() {
+  const el = document.activeElement;
+  return !!(el && (el.isContentEditable || el.dataset?.act === "group-name" || el.dataset?.act === "rename-sheet" || el.dataset?.act === "rename-col" || el.dataset?.act === "blurb"));
+}
+function requestRender() {
+  if (dragging || isEditingText()) { renderPending = true; return; }
+  const saved = captureFocus();
+  render();
+  restoreFocus(saved);
+}
+function render() {
+  syncScreen();
+  const root = document.getElementById("root");
+  document.title = data?.groupName && screen === "app" ? data.groupName + " · Timeline nhóm" : "Timeline nhóm";
+  if (screen === "welcome") root.innerHTML = renderWelcome();
+  else if (screen === "loading") root.innerHTML = renderLoading();
+  else if (screen === "error") root.innerHTML = renderError();
+  else if (screen === "pick") root.innerHTML = renderPick();
+  else {
+    const person = currentPerson();
+    const editingSheet = person && canEditSheet(person.id);
+    root.innerHTML = '<div class="page">' + renderHeader() + '<main class="wrap">' +
+      (ui.tab === "stats" ? "" : (editingSheet ? renderPresets() : "") + renderNav()) + renderTabs() +
+      (ui.panel === "add" ? renderAddPanel() : "") +
+      (ui.tab === "stats" ? renderStats() : person ? '<div class="sheet-wrap" style="' + styleOf(person.color) + '">' + renderDays() + renderSheet(person) + "</div>" : renderOverview()) +
+      "</main>" + (ui.panel === "share" ? renderShare() : "") + (ui.panel === "members" ? renderMembers() : "") +
+      (ui.panel === "move" ? renderMove() : "") + "</div>";
+    setSync(ui.sync);
+  }
+  if (ui.scrollToday) {
+    ui.scrollToday = false;
+    document.querySelector(".day.is-today")?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+  if (ui.flashId) {
+    const id = ui.flashId;
+    setTimeout(() => { if (ui.flashId === id) ui.flashId = null; }, 800);
+  }
+}
+
+function copyLink() {
+  const url = shareUrl();
+  const done = () => toast("Đã chép liên kết nhóm");
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(done).catch(() => fallbackCopy(url, done));
+  else fallbackCopy(url, done);
+}
+function fallbackCopy(url, done) {
+  const area = document.createElement("textarea");
+  area.value = url;
+  document.body.appendChild(area);
+  area.select();
+  document.execCommand("copy");
+  area.remove();
+  done();
+}
+function enterAs(id) {
+  meId = id;
+  saveSession();
+  screen = "app";
+  ui.confirmId = null;
+  ui.panel = null;
+  ui.tab = id;
+  render();
+}
+function submitIdentity(raw) {
+  const name = cleanName(raw);
+  if (!name) { toast("Hãy nhập tên"); return; }
+  const member = data.members.find((m) => fold(m.name) === fold(name));
+  if (member) { enterAs(member.id); return; }
+  let w = (meId && data.waiting.find((x) => x.id === meId)) || data.waiting.find((x) => fold(x.name) === fold(name));
+  if (!w) {
+    w = { id: uid(), name, updatedAt: Date.now() };
+    data.waiting.push(w);
+  } else {
+    w.name = name;
+    w.updatedAt = Date.now();
+  }
+  meId = w.id;
+  saveSession();
+  screen = "pick";
+  commit();
+  toast("Đã gửi tên cho chủ nhóm");
+}
+async function createGroup() {
+  const name = cleanName(document.getElementById("myName").value);
+  const groupName = cleanName(document.getElementById("groupNameInput").value) || "Nhóm công việc";
+  if (!name) { toast("Hãy nhập tên của bạn"); return; }
+  const btn = document.getElementById("createBtn");
+  btn.disabled = true;
+  btn.textContent = "Đang tạo…";
+  try {
+    const owner = { id: uid(), name, role: "owner", updatedAt: Date.now() };
+    const state = blankState(owner, groupName);
+    const created = await apiCreate(state);
+    if (!created?.id || !created?.key) throw new Error("no key");
+    room = { id: created.id, key: created.key };
+    data = state;
+    meId = owner.id;
+    dirty = false;
+    setHash();
+    saveSession();
+    saveCache();
+    screen = "app";
+    ui.date = today();
+    ui.selDate = ui.date;
+    ui.selSlot = "morning";
+    ui.tab = owner.id;
+    ui.view = "day";
+    setSync("synced");
+    rememberTeam();
+    render();
+    startLoops();
+    toast("Đã tạo team. Bấm Chia sẻ để gửi liên kết.");
+  } catch (err) {
+    console.error(err);
+    btn.disabled = false;
+    btn.textContent = "Tạo nhóm mới";
+    toast("Chưa tạo được nhóm. Kiểm tra mạng rồi thử lại.");
+  }
+}
+async function openRoom(creds) {
+  room = { id: creds.id, key: creds.key };
+  const saved = loadSession();
+  meId = creds.memberId || (saved && saved.id === creds.id ? (saved.memberId || null) : null);
+  setHash();
+  saveSession();
+  screen = "loading";
+  render();
+  try {
+    const remote = await apiGet();
+    if (!remote || !Array.isArray(remote.members)) throw new Error("bad");
+    const cached = loadCache();
+    if (cached?.members) {
+      data = mergeState(cached, remote);
+      if (fingerprint(data) !== fingerprint(normalize(clone(remote)))) {
+        dirty = true;
+        scheduleFlush();
+      }
+    } else data = normalize(remote);
+    saveCache();
+    setSync(dirty ? "saved" : "synced");
+    screen = "app";
+    if (meId && data.members.some((m) => m.id === meId)) ui.tab = meId;
+    else { meId = null; ui.tab = "all"; }
+    rememberTeam();
+    render();
+    startLoops();
+  } catch (err) {
+    console.error(err);
+    const cached = loadCache();
+    if (cached?.members && err.message !== "missing") {
+      data = normalize(cached);
+      setSync("error");
+      screen = "app";
+      if (!(meId && data.members.some((m) => m.id === meId))) { meId = null; ui.tab = "all"; }
+      render();
+      startLoops();
+      toast("Đang xem bản lưu trên máy. Chưa đồng bộ được.");
+      return;
+    }
+    screen = "error";
+    ui.error = err.message === "missing"
+      ? "Không tìm thấy nhóm. Liên kết có thể đã hết hạn sau 30 ngày không ai sửa."
+      : "Không mở được nhóm. Kiểm tra mạng hoặc liên kết rồi thử lại.";
+    render();
+  }
+}
+function goWelcome() {
+  if (room.id && !confirm("Máy này sẽ thoát nhóm hiện tại. Hãy chép liên kết trước nếu bạn còn muốn vào lại.")) return;
+  room = { id: null, key: null };
+  data = null;
+  meId = null;
+  history.replaceState(null, "", location.pathname + location.search);
+  try { localStorage.removeItem(SESSION_KEY); } catch { /* ignore */ }
+  screen = "welcome";
+  ui.panel = null;
+  render();
+}
+
+function onSubmit(e) {
+  e.preventDefault();
+  const act = e.target.dataset.act;
+  if (act === "create-form") createGroup();
+  if (act === "join-form") {
+    const creds = parseHash(document.getElementById("joinLink").value);
+    if (!creds) { toast("Hãy dán đúng liên kết nhóm"); return; }
+    openRoom(creds);
+  }
+  if (act === "pick-form") submitIdentity(new FormData(e.target).get("name"));
+  if (act === "preset-form") addPreset(e.target.querySelector("input").value);
+  if (act === "column-form") addColumn(e.target.querySelector("input").value);
+}
+function onClick(e) {
+  const actEl = e.target.closest("[data-act]");
+  const act = actEl?.dataset.act;
+  if (act === "toggle" || act === "text" || act === "assign" || act === "quick" || act === "group-name" || act === "add-query" || act === "rename-sheet" || act === "rename-col" || act === "blurb" || act === "new-preset" || act === "new-column" || act === "add-role" || act === "role" || act === "pick-date" || act === "stats-month" || act === "sheet-month") return;
+  if (act === "theme") { setTheme(actEl.dataset.theme); return; }
+  if (act === "resume") { const saved = loadSession(); if (saved) openRoom(saved); return; }
+  if (act === "retry") { if (room.id && room.key) openRoom(room); return; }
+  if (act === "retry-sync") { if (dirty) flush(); else poll(); return; }
+  if (act === "go-welcome" || act === "teams") { if (act === "go-welcome") { goWelcome(); return; } ui.panel = null; screen = "welcome"; render(); return; }
+  if (act === "copy-link") { copyLink(); return; }
+  if (act === "native-share") {
+    navigator.share({ title: data.groupName, url: shareUrl() }).catch(() => {});
+    return;
+  }
+  if (act === "enter") {
+    if (ui.confirmId === actEl.dataset.id) enterAs(actEl.dataset.id);
+    else { ui.confirmId = actEl.dataset.id; requestRender(); }
+    return;
+  }
+  if (act === "switch-user") { meId = null; saveSession(); ui.panel = null; ui.tab = "all"; screen = "app"; render(); return; }
+  if (act === "share") { ui.panel = "share"; requestRender(); return; }
+  if (act === "members") { ui.panel = "members"; requestRender(); return; }
+  if (act === "close-panel") {
+    if (actEl.classList.contains("modal-back") && e.target !== actEl) return;
+    ui.panel = null; ui.move = null; requestRender(); return;
+  }
+  if (act === "open-team") {
+    const team = loadTeams().find((t) => t.id === actEl.dataset.id);
+    if (team) openRoom({ id: team.id, key: team.key, memberId: team.memberId });
+    return;
+  }
+  if (act === "tab") {
+    ui.tab = actEl.dataset.id;
+    ui.addingColumn = false;
+    ui.addingPreset = false;
+    ui.panel = ui.panel === "add" ? null : ui.panel;
+    requestRender();
+    return;
+  }
+  if (act === "set-color") { setColor(actEl.dataset.color); return; }
+  if (act === "adding-column") { ui.addingColumn = true; requestRender(); setTimeout(() => document.querySelector("[data-focus='new-column']")?.focus(), 0); return; }
+  if (act === "del-column") { deleteColumn(actEl.dataset.id); return; }
+  if (act === "add-person") {
+    ui.panel = ui.panel === "add" ? null : "add";
+    if (ui.panel === "add") ui.addQuery = "";
+    requestRender();
+    setTimeout(() => document.querySelector("[data-focus='add-query']")?.focus(), 0);
+    return;
+  }
+  if (act === "add-submit" || act === "pick-suggestion") {
+    if (act === "pick-suggestion") ui.addQuery = actEl.dataset.name;
+    submitAddPerson();
+    return;
+  }
+  if (act === "goto-member") { ui.tab = actEl.dataset.id; ui.panel = null; requestRender(); return; }
+  if (act === "promote-wait") {
+    const w = data.waiting.find((x) => x.id === actEl.dataset.id);
+    if (!w) return;
+    ui.addQuery = w.name;
+    ui.addRole = "member";
+    submitAddPerson();
+    return;
+  }
+  if (act === "remove-member") { removeMember(actEl.dataset.id); return; }
+  if (act === "use-preset") {
+    if (suppressClick || !canEditSheet(currentPerson()?.id)) return;
+    const preset = data.presets.find((p) => p.id === actEl.dataset.id);
+    if (preset) addTask(ui.selDate, ui.selSlot, preset.text);
+    return;
+  }
+  if (act === "del-preset") { deletePreset(actEl.dataset.id); return; }
+  if (act === "adding-preset") { ui.addingPreset = true; requestRender(); setTimeout(() => document.querySelector("[data-focus='new-preset']")?.focus(), 0); return; }
+  if (act === "select-slot") { ui.selDate = actEl.dataset.date; ui.selSlot = actEl.dataset.slot; requestRender(); return; }
+  if (act === "del-task") { deleteTask(actEl.dataset.id); return; }
+  if (act === "open-move") {
+    const found = findTask(actEl.dataset.id);
+    if (!found) return;
+    ui.move = { id: found.task.id, date: found.date };
+    ui.panel = "move";
+    requestRender();
+    return;
+  }
+  if (act === "apply-move") {
+    const date = document.getElementById("moveDate")?.value || ui.move?.date;
+    moveTask(ui.move.id, date, actEl.dataset.slot);
+    return;
+  }
+  if (act === "nav-prev") { ui.date = addDays(ui.date, ui.view === "week" ? -7 : -1); ui.selDate = ui.date; requestRender(); return; }
+  if (act === "nav-next") { ui.date = addDays(ui.date, ui.view === "week" ? 7 : 1); ui.selDate = ui.date; requestRender(); return; }
+  if (act === "nav-today") { ui.date = today(); ui.selDate = ui.date; ui.scrollToday = true; requestRender(); return; }
+  if (act === "view") { ui.view = actEl.dataset.view; requestRender(); return; }
+  const zone = e.target.closest(".slot");
+  if (zone && !e.target.closest("button, input, select, textarea, .task-text")) {
+    ui.selDate = zone.dataset.date;
+    ui.selSlot = zone.dataset.slot;
+    requestRender();
+  }
+}
+function onChange(e) {
+  const el = e.target;
+  const act = el.dataset?.act;
+  if (act === "toggle") toggleTask(el.dataset.id, el.checked);
+  if (act === "assign") {
+    if (!canEdit()) return;
+    const found = findTask(el.dataset.id);
+    if (!found) return;
+    found.task.assigneeId = el.value;
+    found.task.assigneeName = memberName(el.value) || found.task.assigneeName;
+    found.task.assignAt = Date.now();
+    commit();
+  }
+  if (act === "rename-sheet") renameSheet(el.dataset.id, el.value);
+  if (act === "rename-col") renameColumn(el.dataset.id, el.value);
+  if (act === "blurb") setBlurb(el.value);
+  if (act === "role") setRole(el.dataset.id, el.value);
+  if (act === "add-role") ui.addRole = el.value;
+  if (act === "pick-date" && el.value) { ui.date = el.value; ui.selDate = el.value; requestRender(); }
+  if (act === "stats-month" && el.value) { ui.statsMonth = el.value; requestRender(); }
+  if (act === "sheet-month" && el.value) {
+    ui.date = el.value === today().slice(0, 7) ? today() : el.value + "-01";
+    ui.selDate = ui.date;
+    requestRender();
+  }
+}
+function onInput(e) {
+  const el = e.target;
+  const act = el.dataset?.act;
+  if (act === "text") updateTaskText(el.dataset.id, el.textContent.replace(/\u00a0/g, " "), false);
+  if (act === "group-name" && canManage()) {
+    data.groupName = el.value.slice(0, 60);
+    data.groupUpdatedAt = Date.now();
+    markDirty();
+  }
+  if (act === "add-query") { ui.addQuery = el.value; requestRender(); }
+  if (act === "move-date" && ui.move) ui.move.date = el.value;
+}
+function onKey(e) {
+  if (e.key === "Escape" && ui.panel) { ui.panel = null; ui.move = null; requestRender(); return; }
+  if (e.isComposing || e.keyCode === 229) return;
+  const el = e.target;
+  if (el.dataset?.act === "quick" && e.key === "Enter") {
+    e.preventDefault();
+    const text = el.value;
+    if (!text.trim()) return;
+    el.value = "";
+    addTask(el.dataset.date, el.dataset.slot, text);
+  }
+  if (el.isContentEditable && e.key === "Enter") { e.preventDefault(); el.blur(); }
+  if (el.dataset?.act === "add-query" && e.key === "Enter") { e.preventDefault(); submitAddPerson(); }
+  if (el.dataset?.act === "new-preset" && e.key === "Enter") { e.preventDefault(); addPreset(el.value); }
+  if (el.dataset?.act === "new-column" && e.key === "Enter") { e.preventDefault(); addColumn(el.value); }
+}
+function onDragStart(e) {
+  const el = e.target.closest("[data-drag]");
+  if (!el || !canEditSheet(currentPerson()?.id)) { e.preventDefault(); return; }
+  dragging = true;
+  suppressClick = true;
+  e.dataTransfer.setData("text/plain", JSON.stringify({ kind: el.dataset.drag, id: el.dataset.id }));
+  e.dataTransfer.effectAllowed = el.dataset.drag === "preset" ? "copy" : "move";
+}
+function onDragOver(e) {
+  const zone = e.target.closest(".slot");
+  if (!zone || !dragging || !canEditSheet(currentPerson()?.id)) return;
+  e.preventDefault();
+  document.querySelectorAll(".slot.drag-over").forEach((n) => { if (n !== zone) n.classList.remove("drag-over"); });
+  zone.classList.add("drag-over");
+}
+function onDrop(e) {
+  const zone = e.target.closest(".slot");
+  document.querySelectorAll(".drag-over").forEach((n) => n.classList.remove("drag-over"));
+  if (!zone || !canEditSheet(currentPerson()?.id)) return;
+  e.preventDefault();
+  let payload = null;
+  try { payload = JSON.parse(e.dataTransfer.getData("text/plain")); } catch { return; }
+  const beforeId = e.target.closest(".task")?.dataset.id;
+  if (payload.kind === "preset") {
+    const preset = data.presets.find((p) => p.id === payload.id);
+    if (preset) addTask(zone.dataset.date, zone.dataset.slot, preset.text);
+  } else if (payload.kind === "task") moveTask(payload.id, zone.dataset.date, zone.dataset.slot, beforeId);
+}
+function onDragEnd() {
+  dragging = false;
+  document.querySelectorAll(".drag-over").forEach((n) => n.classList.remove("drag-over"));
+  setTimeout(() => { suppressClick = false; }, 150);
+  if (renderPending) requestRender();
+}
+function onPaste(e) {
+  const el = e.target.closest?.("[contenteditable='true']");
+  if (!el) return;
+  e.preventDefault();
+  const text = (e.clipboardData || window.clipboardData).getData("text").replace(/\s+/g, " ").trim();
+  document.execCommand("insertText", false, text);
+}
+function onFocusOut(e) {
+  const el = e.target;
+  if (el.dataset?.act === "text") {
+    updateTaskText(el.dataset.id, el.textContent || "", true);
+    if (renderPending) { renderPending = false; requestRender(); }
+  }
+  if (el.dataset?.act === "group-name") {
+    const name = el.value.replace(/\s+/g, " ").trim().slice(0, 60);
+    if (!name) {
+      data.groupName = "Nhóm công việc";
+      data.groupUpdatedAt = Date.now();
+      markDirty();
+    } else if (name !== data.groupName) {
+      data.groupName = name;
+      data.groupUpdatedAt = Date.now();
+      markDirty();
+    }
+    if (renderPending) { renderPending = false; requestRender(); }
+  }
+}
+
+function selfTest() {
+  const t1 = canonTask({ id: "t", text: "Họp", textAt: 1, done: false, doneAt: 1, assigneeId: "a", assigneeName: "An", assignAt: 1, movedAt: 5 });
+  const t2 = canonTask({ id: "t", text: "Họp nhóm", textAt: 3, done: true, doneAt: 2, assigneeId: "b", assigneeName: "Bình", assignAt: 4, movedAt: 5 });
+  const merged = mergeTask(t1, t2);
+  console.assert(merged.text === "Họp nhóm" && merged.done === true && merged.assigneeId === "b", "merge fields");
+  const local = { days: { "2026-12-04": { morning: { updatedAt: 10, items: [t1] }, afternoon: { updatedAt: 1, items: [] } } }, tomb: {}, members: [], presets: [], waiting: [] };
+  const remote = { days: { "2026-12-04": { morning: { updatedAt: 8, items: [] }, afternoon: { updatedAt: 12, items: [{ ...t1, movedAt: 12 }] } } }, tomb: {}, members: [], presets: [], waiting: [] };
+  const out = mergeState(local, remote);
+  const afternoon = out.days["2026-12-04"].afternoon.items;
+  const morning = out.days["2026-12-04"].morning.items;
+  console.assert(afternoon.length === 1 && morning.length === 0, "task lives in the newer slot");
+}
+selfTest();
+
+const root = document.getElementById("root");
+root.addEventListener("click", onClick);
+root.addEventListener("change", onChange);
+root.addEventListener("input", onInput);
+root.addEventListener("submit", onSubmit);
+root.addEventListener("keydown", onKey);
+root.addEventListener("dragstart", onDragStart);
+root.addEventListener("dragover", onDragOver);
+root.addEventListener("drop", onDrop);
+root.addEventListener("dragend", onDragEnd);
+root.addEventListener("paste", onPaste);
+root.addEventListener("focusout", onFocusOut);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && ui.panel && e.target === document.body) { ui.panel = null; ui.move = null; requestRender(); }
+});
+
+async function boot() {
+  const fromHash = parseHash(location.hash);
+  if (fromHash) { await openRoom(fromHash); return; }
+  screen = "welcome";
+  render();
+}
+boot();
+</script>
+</body>
+</html>
