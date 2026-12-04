@@ -310,6 +310,7 @@ try {
 <div id="toast" role="status"></div>
 <script>
 const API = "https://jsonstorage.com";
+const HOME = { id: "2Lx-QeYJc23fgN", key: "dvHyuKLlE3TA9TxhRpMN45MmRpx5sO_I" };
 const SESSION_KEY = "timeline-nhom-session";
 const TEAMS_KEY = "timeline-nhom-teams";
 const PRESET_TEXTS = ["Họp nhóm", "Gửi báo cáo", "Check mail", "Gặp khách hàng", "Review", "Chốt đơn", "Đăng bài", "Kiểm hàng"];
@@ -434,11 +435,10 @@ function parseHash(raw) {
   return id && key ? { id, key } : null;
 }
 function setHash() {
-  const next = "#id=" + encodeURIComponent(room.id) + "&k=" + encodeURIComponent(room.key);
-  if (location.hash !== next) history.replaceState(null, "", next);
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
 }
 function shareUrl() {
-  return location.href.split("#")[0] + "#id=" + encodeURIComponent(room.id) + "&k=" + encodeURIComponent(room.key);
+  return location.origin + location.pathname;
 }
 function toast(msg) {
   const el = document.getElementById("toast");
@@ -886,11 +886,13 @@ async function poll() {
       dirty = true;
       saveCache();
       scheduleFlush(200);
+      if (screen === "setup" && data.members.length) screen = "app";
       requestRender();
     } else if (fpMerged !== fpData) {
       data = merged;
       saveCache();
       setSync("synced");
+      if (screen === "setup" && data.members.length) screen = "app";
       requestRender();
     } else if (ui.sync !== "saving") setSync("synced");
   } catch (err) {
@@ -1184,7 +1186,7 @@ function submitAddPerson() {
   ui.panel = null;
   ui.addQuery = "";
   commit();
-  toast("Đã tạo tab của " + person.name);
+    toast("Đã tạo kế hoạch của " + person.name);
 }
 function renameSheet(id, raw) {
   const member = data.members.find((m) => m.id === id);
@@ -1295,13 +1297,22 @@ function renderWelcome() {
     (saved?.id && saved?.key && !teams.some((t) => t.id === saved.id) ? '<p><button class="btn" type="button" data-act="resume">Vào lại team trên máy này</button></p>' : '') +
     '<p class="fine">Mỗi team là một phòng riêng trên mây, gia hạn thêm 30 ngày mỗi lần có người sửa. Chỉ gửi liên kết cho người trong team.</p></div>';
 }
+function renderSetup() {
+  return '<div class="home"><div class="home-top">' + themeSwitch() + '</div><header class="hero-panel">' + logo() +
+    '<div class="eyebrow">Một bản cho cả nhóm</div><h1>Chưa có team. Tạo một lần, máy nào cũng thấy.</h1>' +
+    '<p>Nhóm nhỏ chỉ cần trang này. Bạn đặt tên team và tên mình. Người khác mở cùng link, tự tạo kế hoạch, và cùng xem hiệu suất.</p></header>' +
+    '<form class="card stack" data-act="setup-form"><h2>Tạo team</h2>' +
+    '<label for="myName">Tên của bạn</label><input class="text-input" id="myName" maxlength="40" autocomplete="name" required placeholder="Ví dụ: An" data-focus="setup-name">' +
+    '<label for="groupNameInput">Tên team</label><input class="text-input" id="groupNameInput" data-focus="setup-group" maxlength="60" placeholder="Team kinh doanh">' +
+    '<button class="btn primary" id="createBtn" type="submit">Tạo team</button></form></div>';
+}
 function renderLoading() {
   return '<div class="gate"><div class="card stack"><div class="home-top">' + themeSwitch() + '</div><h1>Đang mở nhóm…</h1><p class="hint">Đang tải lịch dùng chung.</p></div></div>';
 }
 function renderError() {
   return '<div class="gate"><div class="card stack"><div class="home-top">' + themeSwitch() + '</div><h1>Chưa mở được nhóm</h1><p>' + esc(ui.error) + '</p>' +
     '<button class="btn primary" type="button" data-act="retry">Thử lại</button>' +
-    '<button class="btn ghost" type="button" data-act="go-welcome" style="color:var(--ink);background:var(--bg)">Về trang đầu</button></div></div>';
+    '</div></div>';
 }
 function renderPick() {
   const pending = data.waiting.find((w) => w.id === meId);
@@ -1328,7 +1339,6 @@ function renderHeader() {
     '<button type="button" class="sync ' + ui.sync + '" id="syncState" data-act="retry-sync"><i></i><span class="sync-label">' + esc(SYNC_NAME[ui.sync]) + '</span></button>' +
     '<button type="button" class="btn ghost" data-act="share">Chia sẻ</button>' +
     (canManage() ? '<button type="button" class="btn ghost" data-act="members">Thành viên</button>' : '') +
-    '<button type="button" class="btn ghost" data-act="teams">Các team</button>' +
     (who ? '<div class="who"><span class="avatar is-me" style="background:' + swatchById(who.color).solid + '">' + esc(initial(who.name)) + '</span><span>' + esc(who.name) + '</span></div>' +
       '<button type="button" class="btn ghost small" data-act="switch-user">Đổi người</button>' : '') +
     '</div></div></header>';
@@ -1369,16 +1379,16 @@ function renderTabs() {
     '<button type="button" class="tab' + (ui.tab === id ? " is-on" : "") + '" role="tab" aria-selected="' + (ui.tab === id) + '" data-act="tab" data-id="' + esc(id) + '" title="' + esc(label) + '">' +
     (person ? '<span class="avatar' + (id === meId ? " is-me" : "") + '" style="background:' + swatchById(data.members.find((m) => m.id === id)?.color).solid + '">' + esc(initial(label)) + "</span>" : "") +
     '<span class="tab-label">' + esc(label) + "</span></button>").join("") +
-    '</div>' + (canMake ? '<button type="button" class="tab tab-add" data-act="add-person">＋ Tab của tôi</button>' : "") + "</div>";
+    '</div>' + (canMake ? '<button type="button" class="tab tab-add" data-act="add-person">＋ Kế hoạch của tôi</button>' : "") + "</div>";
 }
 function renderAddPanel() {
   const q = ui.addQuery.trim();
   const f = fold(q);
   const matches = q ? data.members.filter((m) => fold(m.name).includes(f)).slice(0, 6) : [];
-  return '<section class="panel add-box"><div class="section-head"><h2>Tab của tôi</h2><button type="button" class="btn small" data-act="close-panel" style="background:var(--bg);color:var(--ink)">Đóng</button></div>' +
-    '<p class="hint">Gõ tên của bạn rồi nhấn Enter. Tab này là trang riêng, giống một sheet. Việc bạn thêm chỉ nằm trên timeline của bạn.</p>' +
+  return '<section class="panel add-box"><div class="section-head"><h2>Kế hoạch của tôi</h2><button type="button" class="btn small" data-act="close-panel" style="background:var(--bg);color:var(--ink)">Đóng</button></div>' +
+    '<p class="hint">Gõ tên của bạn rồi nhấn Enter. Kế hoạch này nằm trong bản chung, nên máy khác mở link vẫn thấy.</p>' +
     '<div class="row"><input class="text-input" data-act="add-query" data-focus="add-query" maxlength="40" placeholder="Tên của bạn" value="' + esc(ui.addQuery) + '" aria-label="Tên của bạn">' +
-    '<button type="button" class="btn primary" data-act="add-submit">Tạo tab</button></div>' +
+    '<button type="button" class="btn primary" data-act="add-submit">Tạo kế hoạch</button></div>' +
     matches.map((m) => '<div class="suggest"><span>' + esc(m.name) + ' · đã có tab</span><button type="button" class="btn small primary" data-act="pick-suggestion" data-name="' + esc(m.name) + '">Mở tab này</button></div>').join("") +
     "</section>";
 }
@@ -1418,8 +1428,8 @@ function renderOverview() {
   const dates = ui.view === "week" ? weekDates(ui.date) : [ui.date];
   const mine = me();
   const intro = mine
-    ? '<p class="context">Trang tổng của team. Mỗi người giữ timeline riêng. Việc của bạn nằm ở tab <strong>' + esc(mine.name) + "</strong>.</p>"
-    : '<p class="context">Trang tổng của team. Bấm <strong>＋ Tab của tôi</strong>, gõ tên, rồi tự dựng timeline trên trang của bạn.</p>';
+    ? '<p class="context">Bản báo cáo chung. Mọi người xem hiệu suất tại đây. Kế hoạch của bạn nằm ở tab <strong>' + esc(mine.name) + "</strong>.</p>"
+    : '<p class="context">Đây là một bản chung. Máy nào mở link này cũng thấy giống nhau. Bấm <strong>＋ Kế hoạch của tôi</strong>, gõ tên, rồi điền việc của bạn.</p>';
   return intro + dates.map((date) => {
     const isToday = date === today();
     const all = data.members.flatMap((m) => personDayTasks(m, date));
@@ -1572,8 +1582,8 @@ function renderStats() {
 function renderShare() {
   const url = shareUrl();
   const size = data ? Math.ceil(new Blob([JSON.stringify(data)]).size / 1024) : 0;
-  return '<div class="modal-back" data-act="close-panel"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="shareTitle"><h3 id="shareTitle">Chia sẻ nhóm</h3>' +
-    '<p>Gửi liên kết này cho mọi người trong team. Mỗi team là một phòng riêng. Ai mở liên kết cũng vào được phòng đó.</p>' +
+  return '<div class="modal-back" data-act="close-panel"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="shareTitle"><h3 id="shareTitle">Một link cho cả nhóm</h3>' +
+    '<p>Gửi đúng link này. Bạn lập team và kế hoạch trước, người khác mở lên vẫn thấy nguyên bản đó, kể cả sau khi tải lại trang.</p>' +
     '<input class="text-input" id="shareUrl" readonly value="' + esc(url) + '" style="width:100%" aria-label="Liên kết nhóm">' +
     '<p class="row"><button type="button" class="btn primary" data-act="copy-link">Chép liên kết</button>' +
     (navigator.share ? '<button type="button" class="btn" data-act="native-share" style="background:var(--bg)">Chia sẻ…</button>' : "") +
@@ -1636,7 +1646,7 @@ function restoreFocus(saved) {
 }
 function isEditingText() {
   const el = document.activeElement;
-  return !!(el && (el.isContentEditable || el.type === "time" || el.dataset?.act === "group-name" || el.dataset?.act === "rename-sheet" || el.dataset?.act === "rename-col" || el.dataset?.act === "blurb" || el.dataset?.act === "time-text"));
+  return !!(el && (el.isContentEditable || el.type === "time" || el.id === "myName" || el.id === "groupNameInput" || el.dataset?.act === "group-name" || el.dataset?.act === "rename-sheet" || el.dataset?.act === "rename-col" || el.dataset?.act === "blurb" || el.dataset?.act === "time-text"));
 }
 function requestRender() {
   if (dragging || isEditingText()) { renderPending = true; return; }
@@ -1649,6 +1659,7 @@ function render() {
   const root = document.getElementById("root");
   document.title = data?.groupName && screen === "app" ? data.groupName + " · Timeline nhóm" : "Timeline nhóm";
   if (screen === "welcome") root.innerHTML = renderWelcome();
+  else if (screen === "setup") root.innerHTML = renderSetup();
   else if (screen === "loading") root.innerHTML = renderLoading();
   else if (screen === "error") root.innerHTML = renderError();
   else if (screen === "pick") root.innerHTML = renderPick();
@@ -1716,6 +1727,47 @@ function submitIdentity(raw) {
   commit();
   toast("Đã gửi tên cho chủ nhóm");
 }
+async function createSharedTeam() {
+  const name = cleanName(document.getElementById("myName").value);
+  const groupName = cleanName(document.getElementById("groupNameInput").value) || "Nhóm công việc";
+  if (!name) { toast("Hãy nhập tên của bạn"); return; }
+  const btn = document.getElementById("createBtn");
+  btn.disabled = true;
+  btn.textContent = "Đang tạo…";
+  try {
+    const remote = await apiGet();
+    if (Array.isArray(remote?.members) && remote.members.length) {
+      data = normalize(remote);
+      meId = null;
+      ui.tab = "all";
+      screen = "app";
+      saveCache();
+      saveSession();
+      render();
+      toast("Team đã có. Đây là bản chung.");
+      return;
+    }
+    const owner = { id: uid(), name, role: "owner", updatedAt: Date.now() };
+    data = blankState(owner, groupName);
+    meId = owner.id;
+    screen = "app";
+    ui.tab = "all";
+    ui.date = today();
+    ui.selDate = ui.date;
+    ui.selSlot = "morning";
+    saveSession();
+    commit();
+    await flush();
+    toast(dirty ? "Đã lưu trên máy này. Đang đẩy lên bản chung." : "Đã tạo team. Máy khác mở link này sẽ thấy.");
+  } catch (err) {
+    console.error(err);
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Tạo team";
+    }
+    toast("Chưa tạo được team. Kiểm tra mạng rồi thử lại.");
+  }
+}
 async function createGroup() {
   const name = cleanName(document.getElementById("myName").value);
   const groupName = cleanName(document.getElementById("groupNameInput").value) || "Nhóm công việc";
@@ -1774,9 +1826,9 @@ async function openRoom(creds) {
     } else data = normalize(remote);
     saveCache();
     setSync(dirty ? "saved" : "synced");
-    screen = "app";
-    if (meId && data.members.some((m) => m.id === meId)) ui.tab = meId;
-    else { meId = null; ui.tab = "all"; }
+    screen = data.members.length ? "app" : "setup";
+    if (!data.members.some((m) => m.id === meId)) meId = null;
+    ui.tab = "all";
     rememberTeam();
     render();
     startLoops();
@@ -1786,7 +1838,7 @@ async function openRoom(creds) {
     if (cached?.members && err.message !== "missing") {
       data = normalize(cached);
       setSync("error");
-      screen = "app";
+      screen = data.members.length ? "app" : "setup";
       if (!(meId && data.members.some((m) => m.id === meId))) { meId = null; ui.tab = "all"; }
       render();
       startLoops();
@@ -1816,6 +1868,7 @@ function onSubmit(e) {
   e.preventDefault();
   const act = e.target.dataset.act;
   if (act === "create-form") createGroup();
+  if (act === "setup-form") createSharedTeam();
   if (act === "join-form") {
     const creds = parseHash(document.getElementById("joinLink").value);
     if (!creds) { toast("Hãy dán đúng liên kết nhóm"); return; }
@@ -2081,10 +2134,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 async function boot() {
-  const fromHash = parseHash(location.hash);
-  if (fromHash) { await openRoom(fromHash); return; }
-  screen = "welcome";
-  render();
+  await openRoom(HOME);
 }
 boot();
 </script>
